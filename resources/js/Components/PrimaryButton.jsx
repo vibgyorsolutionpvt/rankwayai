@@ -13,7 +13,7 @@ export default function PrimaryButton({
         <button
             {...props}
             className={
-                `inline-flex items-center justify-center gap-2 rounded-md bg-signal px-4 py-2 text-sm font-semibold text-white shadow-sm transition duration-200 ease-out hover:-translate-y-0.5 hover:bg-signal-strong hover:shadow-lift focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 focus-visible:ring-offset-2 active:translate-y-0 disabled:pointer-events-none disabled:opacity-50 ` +
+                `inline-flex h-7 items-center justify-center gap-1.5 rounded-[6px] bg-[#202020] px-2.5 text-[13px] font-medium text-white transition hover:bg-black focus:outline-none focus-visible:ring-2 focus-visible:ring-[#202020]/25 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 ` +
                 className
             }
             disabled={busy}

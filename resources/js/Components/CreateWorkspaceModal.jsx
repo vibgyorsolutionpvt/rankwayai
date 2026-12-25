@@ -33,7 +33,7 @@ function Step({ n, label, active, done }) {
                 className={
                     'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ' +
                     (done
-                        ? 'bg-signal text-white'
+                        ? 'bg-[#202020] text-white'
                         : active
                           ? 'bg-ink text-white'
                           : 'bg-white/70 text-ink-muted ring-1 ring-line')

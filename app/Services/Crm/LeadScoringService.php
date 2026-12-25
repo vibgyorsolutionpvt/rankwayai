@@ -60,7 +60,7 @@ class LeadScoringService
 
         $lead->logActivity(
             'score',
-            'Lead scored '.$result['score'].' ('.ucfirst($result['band']).')',
+            'Priority set to '.$result['score'].'/10 ('.ucfirst($result['band']).')',
             $userId ? User::query()->find($userId) : null,
             [
                 'score' => $result['score'],
@@ -71,7 +71,7 @@ class LeadScoringService
 
         return [
             'ok' => true,
-            'message' => 'Scored '.$result['score'].' — '.ucfirst($result['band']).'.',
+            'message' => 'Priority '.$result['score'].'/10 — '.ucfirst($result['band']).'.',
             'lead' => $lead->fresh(),
         ];
     }
@@ -221,10 +221,10 @@ class LeadScoringService
             $signals[] = 'No contact in 14+ days';
         }
 
-        $score = max(0, min(100, $score));
+        $score = max(0, min(10, (int) round($score / 10)));
         $band = $this->bandFor($score);
         $reason = $signals === []
-            ? 'Limited lead details available — score based on stage only.'
+            ? 'Limited lead details available — priority based on stage only.'
             : implode('; ', array_slice($signals, 0, 8));
 
         $next = match ($band) {
@@ -244,14 +244,23 @@ class LeadScoringService
 
     public function bandFor(int $score): string
     {
-        if ($score >= 71) {
+        if ($score >= 8) {
             return 'hot';
         }
-        if ($score >= 31) {
+        if ($score >= 4) {
             return 'warm';
         }
 
         return 'cold';
+    }
+
+    public function scaleToTen(int $score): int
+    {
+        if ($score > 10) {
+            $score = (int) round($score / 10);
+        }
+
+        return max(0, min(10, $score));
     }
 
     /**
@@ -260,7 +269,7 @@ class LeadScoringService
      */
     private function scoreWithAi(Workspace $workspace, CrmLead $lead, array $heuristic): ?array
     {
-        $system = 'You score sales leads for an Indian travel/business agency. Return ONLY valid JSON. Do not invent facts not present in the input. Score 0-100. Band: cold (0-30), warm (31-70), hot (71-100).';
+        $system = 'You set sales-lead priority for an Indian travel/business agency. Return ONLY valid JSON. Do not invent facts not present in the input. Priority is an integer from 0 to 10. Band: cold (0-3), warm (4-7), hot (8-10).';
         $user = 'Lead data:
 Name: '.$lead->name.'
 Email: '.($lead->email ?: 'none').'
@@ -270,10 +279,10 @@ Stage: '.$lead->stage.'
 Source: '.($lead->source ?: 'unknown').'
 Deal value cents: '.(int) $lead->value_cents.'
 Notes: '.($lead->notes ?: 'none').'
-Heuristic score: '.$heuristic['score'].'
+Heuristic priority (0-10): '.$heuristic['score'].'
 Heuristic signals: '.implode('; ', $heuristic['signals']).'
 
-Return JSON: {"score":87,"band":"hot","reason":"short factual reason","next_action":"one clear next step"}';
+Return JSON: {"score":8,"band":"hot","reason":"short factual reason","next_action":"one clear next step"}';
 
         $completion = $this->ai->complete($system, $user, 300);
         if (! $completion->ok) {
@@ -285,7 +294,7 @@ Return JSON: {"score":87,"band":"hot","reason":"short factual reason","next_acti
             return null;
         }
 
-        $score = max(0, min(100, (int) $parsed['score']));
+        $score = $this->scaleToTen((int) $parsed['score']);
 
         return [
             'score' => $score,
@@ -340,7 +349,7 @@ Return JSON: {"score":87,"band":"hot","reason":"short factual reason","next_acti
     {
         $system = 'You write short sales follow-ups for Indian SMBs. Return ONLY JSON. Do not invent trip details. Keep message under 280 characters. Friendly, professional, WhatsApp-ready.';
         $user = 'Lead: '.$lead->name.'
-Score: '.($lead->score ?? 'n/a').' ('.($lead->score_band ?? 'n/a').')
+Priority (0-10): '.($lead->score ?? 'n/a').' ('.($lead->score_band ?? 'n/a').')
 Reason: '.($lead->score_reason ?? '').'
 Notes: '.($lead->notes ?: 'none').'
 Phone: '.($lead->phone ?: 'none').'

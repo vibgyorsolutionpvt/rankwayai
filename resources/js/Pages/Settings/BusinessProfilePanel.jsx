@@ -69,15 +69,14 @@ export default function BusinessProfilePanel({
 
     return (
         <section className="atlas-panel overflow-hidden">
-            <div className="border-b border-line px-4 py-3.5">
-                <h3 className="font-display text-base font-bold text-ink">Business profile</h3>
+            <div className="border-b border-line px-4 py-3">
+                <h3 className="text-sm font-semibold text-ink">Business profile</h3>
                 <p className="mt-0.5 text-sm text-ink-muted">
                     Company details for{' '}
                     <span className="font-semibold text-ink">
                         {activeWorkspace?.name || 'this workspace'}
                     </span>
-                    . Used across AI, documents, cards, and marketing. Logo & colors live in Brand
-                    Kit; upload the logo here to use it on AI-generated posters.
+                    . Logo and colors live in Brand Kit.
                 </p>
             </div>
             <div className="p-4">

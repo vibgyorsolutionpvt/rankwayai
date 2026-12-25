@@ -2,7 +2,7 @@ import { ButtonSpinner } from '@/Components/ToastProvider';
 import { forwardRef } from 'react';
 
 const SecondaryButton = forwardRef(function SecondaryButton(
-    { type = 'button', className = '', disabled, processing = false, children, ...props },
+    { type = 'button', className = '', disabled, processing = false, ghost = false, children, ...props },
     ref,
 ) {
     const busy = Boolean(disabled || processing);
@@ -13,13 +13,15 @@ const SecondaryButton = forwardRef(function SecondaryButton(
             ref={ref}
             type={type}
             className={
-                `inline-flex items-center justify-center gap-2 rounded-md border border-line bg-white px-3.5 py-2 text-sm font-semibold text-ink transition duration-200 ease-out hover:-translate-y-0.5 hover:border-signal/40 hover:bg-signal-soft/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/30 focus-visible:ring-offset-2 active:translate-y-0 disabled:pointer-events-none disabled:opacity-50 ` +
+                (ghost
+                    ? `inline-flex h-7 items-center justify-center gap-1.5 rounded-[6px] border border-transparent bg-transparent px-2 text-[13px] font-medium text-[#5f6570] transition hover:bg-[#f0f1f3] hover:text-[#202020] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#202020]/15 disabled:pointer-events-none disabled:opacity-50 `
+                    : `inline-flex h-7 items-center justify-center gap-1.5 rounded-[6px] border border-[#e4e4e7] bg-white px-2.5 text-[13px] font-medium text-[#202020] transition hover:bg-[#f5f5f6] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#202020]/15 disabled:pointer-events-none disabled:opacity-50 `) +
                 className
             }
             disabled={busy}
             aria-busy={busy || undefined}
         >
-            {processing ? <ButtonSpinner className="h-4 w-4 text-signal" /> : null}
+            {processing ? <ButtonSpinner className="h-3.5 w-3.5 text-[#202020]" /> : null}
             {children}
         </button>
     );

@@ -361,49 +361,15 @@ class SocialPublisherService
         $response = null;
 
         if ($imageUrl) {
-            // Step 1: Upload photo as unpublished to obtain a media_fbid
-            $photoUpload = Http::asForm()->timeout(60)->post(self::GRAPH.'/'.rawurlencode($pageId).'/photos', [
+            // A published Page photo creates the timeline post. An unpublished upload
+            // only lands in Photos, which is why these images never showed under Posts.
+            $response = Http::asForm()->timeout(60)->post(self::GRAPH.'/'.rawurlencode($pageId).'/photos', [
                 'url' => $imageUrl,
-                'published' => 'false',
+                'caption' => $message !== '' ? $message : ' ',
+                'published' => 'true',
+                'no_story' => 'false',
                 'access_token' => $token,
             ]);
-
-            $photoFbid = (string) ($photoUpload->json('id') ?? '');
-
-            if ($photoUpload->successful() && $photoFbid !== '') {
-                // Step 2: Publish a Feed post (timeline story) with the uploaded photo attached.
-                // This ensures the post appears on the Page Feed / Timeline with Like, Comment, and SHARE buttons.
-                $response = Http::asForm()->timeout(60)->post(self::GRAPH.'/'.rawurlencode($pageId).'/feed', [
-                    'message' => $message !== '' ? $message : ' ',
-                    'attached_media' => [
-                        json_encode(['media_fbid' => $photoFbid]),
-                    ],
-                    'access_token' => $token,
-                ]);
-            }
-
-            // Fallback 1: If feed with attached_media failed or photo upload failed, try feed with link
-            if (! $response || ! $response->successful()) {
-                $fallbackFeed = Http::asForm()->timeout(60)->post(self::GRAPH.'/'.rawurlencode($pageId).'/feed', [
-                    'message' => $message !== '' ? $message : ' ',
-                    'link' => $imageUrl,
-                    'access_token' => $token,
-                ]);
-
-                if ($fallbackFeed->successful()) {
-                    $response = $fallbackFeed;
-                }
-            }
-
-            // Fallback 2: Direct published photo in album if feed calls failed
-            if (! $response || ! $response->successful()) {
-                $response = Http::asForm()->timeout(60)->post(self::GRAPH.'/'.rawurlencode($pageId).'/photos', [
-                    'url' => $imageUrl,
-                    'caption' => $message,
-                    'published' => 'true',
-                    'access_token' => $token,
-                ]);
-            }
         } else {
             if ($message === '') {
                 return ['ok' => false, 'message' => 'Facebook posts need text or an image.'];

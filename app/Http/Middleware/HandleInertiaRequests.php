@@ -8,6 +8,7 @@ use App\Services\Access\ModuleAccess;
 use App\Services\Admin\UserSimulator;
 use App\Services\Billing\PlanAccess;
 use App\Services\Workspaces\VisibleWorkspaceService;
+use App\Support\ActiveWorkspaceStore;
 use App\Support\PublicId;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -66,7 +67,7 @@ class HandleInertiaRequests extends Middleware
                 ?? ($workspaces[0] ?? null);
 
             if ($activeWorkspace && $activeId !== (string) $activeWorkspace['id']) {
-                $request->session()->put('active_workspace_id', $activeWorkspace['id']);
+                ActiveWorkspaceStore::remember($request, $activeWorkspace['id']);
             }
 
             $activeModel = $activeWorkspace
@@ -112,7 +113,7 @@ class HandleInertiaRequests extends Middleware
                     ?? ($workspaces[0] ?? null);
 
                 if ($activeWorkspace && $activeId !== (string) $activeWorkspace['id']) {
-                    $request->session()->put('active_workspace_id', $activeWorkspace['id']);
+                    ActiveWorkspaceStore::remember($request, $activeWorkspace['id']);
                 }
 
                 $navigation = $modules->navItemsFor($user, null);
@@ -167,6 +168,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
+                'email_test' => fn () => $request->session()->get('email_test'),
                 'keyword_research' => fn () => $request->session()->get('keyword_research'),
                 'share_open_url' => fn () => $request->session()->get('share_open_url'),
                 'ai_compose' => fn () => $request->session()->get('ai_compose'),

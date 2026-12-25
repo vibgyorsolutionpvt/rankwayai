@@ -14,9 +14,9 @@ function Stat({ label, value, tone = 'ink' }) {
                 ? 'text-amber-800'
                 : 'text-ink';
     return (
-        <div className="atlas-panel p-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{label}</div>
-            <div className={`mt-1 font-display text-3xl font-bold ${toneClass}`}>{value}</div>
+        <div className="app-stat">
+            <div className="text-[11px] font-medium text-ink-muted">{label}</div>
+            <div className={`mt-1 text-xl font-semibold tabular-nums ${toneClass}`}>{value}</div>
         </div>
     );
 }
@@ -38,10 +38,10 @@ export default function Index({ workspace, snapshot }) {
             }
         >
             <Head title="Analytics" />
-            <div className="atlas-shell space-y-4">
-                <section>
-                    <h3 className="mb-2 font-display text-sm font-bold text-ink">Leads</h3>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="app-page space-y-4">
+                <section className="space-y-2">
+                    <h3 className="text-sm font-semibold text-ink">Leads</h3>
+                    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                         <Stat label="Total leads" value={leads.total || 0} />
                         <Stat label="Qualified" value={leads.qualified || 0} />
                         <Stat label="Hot" value={leads.hot || 0} tone="rose" />
@@ -49,9 +49,9 @@ export default function Index({ workspace, snapshot }) {
                     </div>
                 </section>
 
-                <section>
-                    <h3 className="mb-2 font-display text-sm font-bold text-ink">Sales</h3>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <section className="space-y-2">
+                    <h3 className="text-sm font-semibold text-ink">Sales</h3>
+                    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                         <Stat label="Quotations" value={quotations.total || 0} />
                         <Stat label="Quote value" value={money(quotations.value)} />
                         <Stat label="Won value" value={money(leads.won_value)} tone="emerald" />
@@ -63,23 +63,23 @@ export default function Index({ workspace, snapshot }) {
                     </div>
                 </section>
 
-                <section>
-                    <h3 className="mb-2 font-display text-sm font-bold text-ink">Assets</h3>
-                    <div className="grid gap-3 sm:grid-cols-3">
+                <section className="space-y-2">
+                    <h3 className="text-sm font-semibold text-ink">Assets</h3>
+                    <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
                         <Stat label="Card views" value={assets.card_views || 0} />
                         <Stat label="Brochure views" value={assets.brochure_views || 0} />
                         <Stat label="Brochure downloads" value={assets.brochure_downloads || 0} />
                     </div>
                 </section>
 
-                <div className="grid gap-4 lg:grid-cols-2">
-                    <section className="atlas-panel overflow-hidden">
-                        <div className="border-b border-line px-4 py-3 font-display text-base font-bold text-ink">
+                <div className="grid gap-3 lg:grid-cols-2">
+                    <section className="app-card">
+                        <div className="border-b border-line px-4 py-2.5 text-sm font-semibold text-ink">
                             Hot leads
                         </div>
                         {(snapshot.hot_leads || []).length === 0 ? (
                             <p className="px-4 py-6 text-sm text-ink-muted">
-                                Score leads in CRM to surface hot opportunities.
+                                Set lead priority in CRM to surface hot opportunities.
                             </p>
                         ) : (
                             <ul className="divide-y divide-line">
@@ -92,7 +92,7 @@ export default function Index({ workspace, snapshot }) {
                                             {lead.name}
                                         </Link>
                                         <div className="text-xs text-ink-muted">
-                                            Score {lead.score} · {lead.stage}
+                                            Priority {lead.score}/10 · {lead.stage}
                                             {lead.next_action ? ` · ${lead.next_action}` : ''}
                                         </div>
                                     </li>
@@ -101,8 +101,8 @@ export default function Index({ workspace, snapshot }) {
                         )}
                     </section>
 
-                    <section className="atlas-panel overflow-hidden">
-                        <div className="border-b border-line px-4 py-3 font-display text-base font-bold text-ink">
+                    <section className="app-card">
+                        <div className="border-b border-line px-4 py-2.5 text-sm font-semibold text-ink">
                             Follow-ups due
                         </div>
                         {(snapshot.follow_ups_due || []).length === 0 ? (

@@ -131,7 +131,7 @@ export default function ConfirmProvider({ children }) {
                             <button
                                 type="button"
                                 disabled={!armed}
-                                className="inline-flex items-center justify-center rounded-md bg-signal px-3.5 py-2 text-sm font-semibold text-white hover:bg-signal-strong disabled:pointer-events-none disabled:opacity-50"
+                                className="inline-flex h-7 items-center justify-center rounded-[6px] bg-[#202020] px-2.5 text-[13px] font-medium text-white hover:bg-black disabled:pointer-events-none disabled:opacity-50"
                                 onClick={() => close(true)}
                             >
                                 {options.confirmLabel}

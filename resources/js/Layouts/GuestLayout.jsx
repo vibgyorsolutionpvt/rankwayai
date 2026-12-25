@@ -1,5 +1,4 @@
-import ApplicationLogo from '@/Components/ApplicationLogo';
-import BrandName from '@/Components/BrandName';
+import BrandLogo from '@/Components/BrandLogo';
 import { AppFeedback } from '@/Components/ToastProvider';
 import { Link } from '@inertiajs/react';
 
@@ -13,9 +12,8 @@ export default function GuestLayout({ children, title, subtitle }) {
 
             <div className="relative w-full max-w-md animate-fade-up">
                 <div className="mb-8 text-center">
-                    <Link href="/" className="inline-flex items-center gap-3 transition hover:opacity-90">
-                        <ApplicationLogo className="h-11 w-11" />
-                        <BrandName className="text-2xl text-ink" />
+                    <Link href="/" className="inline-flex items-center transition hover:opacity-90">
+                        <BrandLogo className="text-2xl" />
                     </Link>
                     {title ? (
                         <h1 className="mt-6 font-display text-3xl font-bold tracking-tight text-ink">

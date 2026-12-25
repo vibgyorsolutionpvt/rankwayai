@@ -1,6 +1,60 @@
-import BrandLogo from '@/Components/BrandLogo';
+import ApplicationLogo from '@/Components/ApplicationLogo';
+import PageSkeleton, { skeletonKindFromPath } from '@/Components/PageSkeleton';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
+
+function LoaderMark({ size = 'lg' }) {
+    const large = size === 'lg';
+    const medium = size === 'md';
+    const ring = large || medium;
+
+    return (
+        <div
+            className={
+                'relative flex items-center justify-center ' +
+                (large ? 'h-[92px] w-[92px]' : medium ? 'h-14 w-14' : 'h-5 w-5')
+            }
+            aria-hidden="true"
+        >
+            {large || medium ? (
+                <span className="absolute inset-1.5 rounded-full bg-[#2563EB]/10 blur-md motion-safe:animate-[nav-loader-pulse_1.8s_ease-in-out_infinite]" />
+            ) : null}
+            <svg
+                className={
+                    'absolute inset-0 h-full w-full motion-safe:animate-[nav-loader-orbit_0.9s_linear_infinite]'
+                }
+                viewBox="0 0 92 92"
+            >
+                <circle cx="46" cy="46" r="42" fill="none" stroke={ring ? '#e4e7ee' : 'rgba(32,32,32,0.12)'} strokeWidth={ring ? 2.4 : 8} />
+                <circle
+                    cx="46"
+                    cy="46"
+                    r="42"
+                    fill="none"
+                    stroke="#202020"
+                    strokeWidth={ring ? 2.4 : 8}
+                    strokeLinecap="round"
+                    strokeDasharray={ring ? '68 196' : '70 194'}
+                />
+                {ring ? (
+                    <circle
+                        cx="46"
+                        cy="46"
+                        r="42"
+                        fill="none"
+                        stroke="#2563EB"
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                        strokeDasharray="16 248"
+                        strokeDashoffset="-78"
+                    />
+                ) : null}
+            </svg>
+            {large ? <ApplicationLogo className="relative h-8 w-16" alt="" /> : null}
+            {medium ? <ApplicationLogo className="relative h-5 w-10" alt="" /> : null}
+        </div>
+    );
+}
 
 function visitPath(visit) {
     const raw = visit?.url;
@@ -150,6 +204,8 @@ export default function WorkspaceNavLoader() {
     const [eyebrow, setEyebrow] = useState('Loading');
     const [subtitle, setSubtitle] = useState('Preparing your workspace…');
     const [displayName, setDisplayName] = useState(activeWorkspace?.name || 'Workspace');
+    const [targetPath, setTargetPath] = useState('');
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const timer = useRef(null);
 
     useEffect(() => {
@@ -167,6 +223,12 @@ export default function WorkspaceNavLoader() {
                     setDisplayName(
                         classified.workspaceName || activeWorkspace?.name || 'Workspace',
                     );
+                    setTargetPath(visitPath(visit));
+                    try {
+                        setSidebarCollapsed(window.localStorage.getItem('rankway.sidebarCollapsed') === '1');
+                    } catch {
+                        setSidebarCollapsed(false);
+                    }
                 }
                 setActive(true);
             }, delay);
@@ -203,8 +265,8 @@ export default function WorkspaceNavLoader() {
                 aria-busy="true"
             >
                 <div className="pointer-events-none absolute inset-0 bg-ink/10 backdrop-blur-[1px]" />
-                <div className="relative flex items-center gap-2.5 rounded-full border border-line bg-white/95 px-4 py-2.5 text-sm font-semibold text-ink shadow-panel">
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-signal/25 border-t-signal" />
+                <div className="relative flex items-center gap-2.5 rounded-full border border-black/[0.08] bg-white px-3.5 py-2 text-sm font-semibold text-[#202020] shadow-[0_12px_32px_rgba(16,24,40,0.12)]">
+                    <LoaderMark size="sm" />
                     <span>Saving…</span>
                 </div>
             </div>
@@ -213,43 +275,31 @@ export default function WorkspaceNavLoader() {
 
     return (
         <div
-            className="fixed inset-0 z-[200] flex items-center justify-center px-4"
+            className={
+                'fixed inset-y-0 right-0 z-[200] flex flex-col bg-[#f7f8fa] ' +
+                (sidebarCollapsed ? 'left-0 lg:left-[5.5rem]' : 'left-0 lg:left-[232px]')
+            }
             aria-live="polite"
             aria-busy="true"
             role="status"
         >
-            <div className="absolute inset-0 bg-mist/80 backdrop-blur-md" />
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(37,99,235,0.16),transparent_55%)]" />
+            <div className="h-[3px] overflow-hidden bg-[#eceef2]">
+                <div className="h-full w-1/3 rounded-full bg-[#202020] motion-safe:animate-[nav-loader-bar_1.15s_ease-in-out_infinite]" />
+            </div>
 
-            <div className="relative w-full max-w-sm animate-fade-up overflow-hidden rounded-2xl border border-line/80 bg-white/95 p-8 text-center shadow-panel">
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-1 overflow-hidden bg-mist-deep">
-                    <div className="h-full w-1/2 animate-[nav-loader-bar_1.1s_ease-in-out_infinite] rounded-full bg-gradient-to-r from-signal/40 via-signal to-signal/40" />
+            <div className="flex items-center gap-3 border-b border-black/[0.05] bg-white px-4 py-2.5 sm:px-5">
+                <LoaderMark size="md" />
+                <div className="min-w-0">
+                    <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5c616b]">
+                        {eyebrow}
+                    </p>
+                    <p className="truncate text-sm font-semibold text-[#202020]">{displayName}</p>
+                    <p className="truncate text-xs text-[#5c616b]">{subtitle}</p>
                 </div>
+            </div>
 
-                <div className="mx-auto flex h-14 items-center justify-center">
-                    <BrandLogo className="relative h-12 w-auto max-w-[220px]" />
-                </div>
-
-                <p className="mt-6 text-[10px] font-semibold uppercase tracking-[0.22em] text-signal-strong">
-                    {eyebrow}
-                </p>
-                <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-                    {displayName}
-                </h2>
-                <p className="mt-2 text-sm text-ink-muted">{subtitle}</p>
-
-                <div className="mt-6 flex items-center justify-center gap-1.5">
-                    {[0, 1, 2].map((i) => (
-                        <span
-                            key={i}
-                            className="h-1.5 w-1.5 rounded-full bg-signal"
-                            style={{
-                                animation: 'nav-loader-dot 1s ease-in-out infinite',
-                                animationDelay: `${i * 0.16}s`,
-                            }}
-                        />
-                    ))}
-                </div>
+            <div className="min-h-0 flex-1 overflow-hidden">
+                <PageSkeleton kind={skeletonKindFromPath(targetPath)} />
             </div>
         </div>
     );

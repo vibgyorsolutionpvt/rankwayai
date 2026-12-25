@@ -86,7 +86,7 @@ export default function EditorInsertModal({
                         type="button"
                         disabled={uploading || (!url.trim() && !initialUrl)}
                         onClick={apply}
-                        className="rounded-md bg-signal px-4 py-2 text-sm font-semibold text-white hover:bg-signal-strong disabled:opacity-50"
+                        className="inline-flex h-7 items-center rounded-[6px] bg-[#202020] px-2.5 text-[13px] font-medium text-white hover:bg-black disabled:opacity-50"
                     >
                         {isImage ? 'Insert image' : 'Apply link'}
                     </button>

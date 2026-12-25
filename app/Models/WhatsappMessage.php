@@ -56,7 +56,7 @@ class WhatsappMessage extends Model
             'error_message' => $this->error_message,
             'user_id' => $this->user_id,
             'user_name' => ($this->meta['chatbot'] ?? false)
-                ? 'Chatbot'
+                ? 'Bot'
                 : ($this->user_id ? $this->user?->name : null),
             'campaign_name' => $this->meta['campaign_name'] ?? null,
             'sent_at' => ($this->sent_at ?? $this->created_at)?->timezone(config('app.timezone'))->format('d M Y, g:i A'),

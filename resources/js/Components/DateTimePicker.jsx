@@ -178,12 +178,12 @@ export default function DateTimePicker({
                     <PopoverButton
                         type="button"
                         className={
-                            'relative flex w-full items-center gap-2 rounded-md border border-line bg-white py-2.5 pl-3 pr-10 text-left text-sm shadow-sm transition ' +
-                            'hover:border-signal/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/30 ' +
-                            (selected ? 'font-semibold text-ink' : 'font-medium text-ink-muted')
+                            'relative flex h-8 w-full items-center gap-2 rounded-[6px] border border-[#e4e4e7] bg-white py-0 pl-1.5 pr-8 text-left text-[13px] shadow-none transition ' +
+                            'hover:border-[#cfcfd4] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#202020]/10 ' +
+                            (selected ? 'font-medium text-ink' : 'font-medium text-ink-muted')
                         }
                     >
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-signal-soft text-signal-strong">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-signal-soft text-signal-strong">
                             <svg
                                 viewBox="0 0 24 24"
                                 fill="none"
@@ -284,7 +284,7 @@ export default function DateTimePicker({
                                             className={
                                                 'flex h-9 items-center justify-center rounded-md text-sm font-semibold transition ' +
                                                 (active
-                                                    ? 'bg-signal text-white shadow-sm'
+                                                    ? 'bg-[#202020] text-white'
                                                     : today
                                                       ? 'bg-signal-soft text-signal-strong hover:bg-signal/20'
                                                       : 'text-ink hover:bg-mist')
@@ -353,7 +353,7 @@ export default function DateTimePicker({
                                     {!dateOnly ? (
                                         <button
                                             type="button"
-                                            className="rounded-md bg-signal px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-signal-strong"
+                                            className="inline-flex h-7 items-center rounded-[6px] bg-[#202020] px-2.5 text-[12px] font-medium text-white transition hover:bg-black"
                                             onClick={() => close()}
                                         >
                                             Done
@@ -390,7 +390,7 @@ function TimeColumn({ label, items, selected, onPick, format = (n) => String(n) 
                             className={
                                 'flex w-full items-center justify-center px-1 py-1.5 text-sm font-semibold transition ' +
                                 (active
-                                    ? 'bg-signal text-white'
+                                    ? 'bg-[#202020] text-white'
                                     : 'text-ink hover:bg-signal-soft/70 hover:text-signal-strong')
                             }
                         >

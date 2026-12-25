@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\WorkspaceRole;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,10 +15,16 @@ class CrmLead extends Model
 
     protected $fillable = [
         'workspace_id',
+        'created_by',
+        'assigned_user_id',
         'name',
         'email',
         'phone',
         'company',
+        'looking_for',
+        'requirement',
+        'timeline',
+        'budget',
         'stage',
         'source',
         'value_cents',
@@ -49,6 +56,24 @@ class CrmLead extends Model
     public function workspace(): BelongsTo
     {
         return $this->belongsTo(Workspace::class);
+    }
+
+    public function canBeEditedBy(User $user, Workspace $workspace): bool
+    {
+        if ($user->is_superadmin) {
+            return true;
+        }
+
+        $role = $workspace->roleFor($user);
+        if (in_array($role, [WorkspaceRole::Owner, WorkspaceRole::Admin], true)) {
+            return true;
+        }
+
+        if ($this->assigned_user_id !== null && $this->assigned_user_id === $user->id) {
+            return true;
+        }
+
+        return $this->source === 'manual' && $this->created_by === $user->id;
     }
 
     public function activities(): HasMany
@@ -114,9 +139,15 @@ class CrmLead extends Model
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'created_by' => $this->created_by,
+            'assigned_user_id' => $this->assigned_user_id,
             'email' => $this->email,
             'phone' => $this->phone,
             'company' => $this->company,
+            'looking_for' => $this->looking_for,
+            'requirement' => $this->requirement,
+            'timeline' => $this->timeline,
+            'budget' => $this->budget,
             'stage' => $this->stage,
             'source' => $this->source,
             'value_cents' => $this->value_cents,

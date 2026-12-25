@@ -209,17 +209,13 @@ export default function Index({
             }
         >
             <Head title="Billing" />
-            <div className="atlas-shell space-y-4">
+            <div className="app-page space-y-3">
                 {sharedNames.length > 0 ? (
-                    <section className="rounded-lg border border-line bg-gradient-to-r from-signal-soft/40 via-white to-mist/60 px-4 py-3.5">
-                        <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-signal-strong">
-                            Shared across workspaces
-                        </div>
-                        <p className="mt-1.5 text-sm leading-relaxed text-ink">
+                    <section className="app-card px-4 py-3">
+                        <p className="text-sm leading-relaxed text-ink">
                             Account plan and credits apply to{' '}
                             <span className="font-semibold">{sharedNames.join(' · ')}</span>.
-                        </p>
-                        <p className="mt-1 text-sm text-ink-muted">
+                            {' '}
                             {is_billing_owner
                                 ? 'Your whole team on these workspaces uses the same access.'
                                 : 'Managed by the workspace owner’s account.'}
@@ -227,22 +223,20 @@ export default function Index({
                     </section>
                 ) : null}
 
-                <section className="inline-flex flex-wrap gap-0.5 rounded-lg border border-line bg-mist/80 p-1">
+                <section className="app-tabs rounded-[10px] border border-line bg-white px-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
                     {MAIN_TABS.map((t) => (
                         <button
                             key={t.id}
                             type="button"
                             onClick={() => visitTab(t.id)}
-                            className={`rounded-md px-4 py-1.5 text-sm font-semibold transition ${
-                                tab === t.id
-                                    ? 'bg-white text-ink shadow-sm'
-                                    : 'text-ink-muted hover:text-ink'
-                            }`}
+                            className={`app-tab ${tab === t.id ? 'app-tab-active' : ''}`}
                         >
                             {t.label}
                         </button>
                     ))}
                 </section>
+
+                <div className="space-y-4">
 
                 {tab === 'plan' ? (
                     <div className="space-y-4">
@@ -251,7 +245,7 @@ export default function Index({
                                 <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
                                     Current plan
                                 </div>
-                                <div className="mt-1 font-display text-3xl font-bold capitalize text-ink">
+                                <div className="mt-1 text-lg font-semibold capitalize text-ink">
                                     {displayPlan}
                                 </div>
                                 <div className="mt-1 text-sm text-ink-muted">
@@ -415,7 +409,7 @@ export default function Index({
                                             <div className="font-display text-lg font-bold text-ink">
                                                 {pack.label}
                                             </div>
-                                            <div className="mt-1 text-2xl font-bold text-ink">
+                                            <div className="mt-1 text-lg font-semibold text-ink">
                                                 {formatPackPrice(pack)}
                                             </div>
                                             <PrimaryButton
@@ -443,8 +437,8 @@ export default function Index({
                                             className={
                                                 'rounded-md border px-3 py-2 text-sm font-semibold transition ' +
                                                 (active
-                                                    ? 'border-signal bg-signal-soft/60 text-ink'
-                                                    : 'border-line bg-white text-ink-muted hover:border-signal/40')
+                                                    ? 'border-[#202020] bg-[#202020] text-white'
+                                                    : 'border-line bg-white text-ink-muted hover:border-[#cfcfd4]')
                                             }
                                         >
                                             {m.label}
@@ -478,7 +472,7 @@ export default function Index({
                                                 className={
                                                     'rounded px-3 py-1.5 text-sm font-semibold transition ' +
                                                     (active
-                                                        ? 'bg-signal text-white'
+                                                        ? 'bg-[#202020] text-white'
                                                         : 'text-ink-muted hover:text-ink')
                                                 }
                                             >
@@ -501,7 +495,7 @@ export default function Index({
                                             className="atlas-panel flex flex-col p-4"
                                         >
                                             <div className="flex items-start justify-between gap-2">
-                                                <div className="font-display text-xl font-bold text-ink">
+                                                <div className="text-sm font-semibold text-ink">
                                                     {plan.name}
                                                 </div>
                                                 {plan.save_label ? (
@@ -510,9 +504,9 @@ export default function Index({
                                                     </span>
                                                 ) : null}
                                             </div>
-                                            <div className="mt-1 text-3xl font-bold text-ink">
+                                            <div className="mt-1 text-xl font-semibold text-ink">
                                                 {formatPrice(plan)}
-                                                <span className="text-base font-semibold text-ink-muted">
+                                                <span className="text-sm font-medium text-ink-muted">
                                                     /{isYear ? 'yr' : 'mo'}
                                                 </span>
                                             </div>
@@ -584,7 +578,6 @@ export default function Index({
                                     {owned_workspaces.length > 1 ? (
                                         <SelectMenu
                                             className="w-48"
-                                            buttonClassName="!py-1.5 !text-sm"
                                             value={history_workspace_filter || ''}
                                             onChange={(id) =>
                                                 switchHistoryWorkspace(id || null)
@@ -599,7 +592,7 @@ export default function Index({
                                             ]}
                                         />
                                     ) : null}
-                                    <div className="inline-flex rounded-md border border-line bg-mist/80 p-0.5">
+                                    <div className="inline-flex rounded-md border border-line p-0.5">
                                     {HISTORY_TABS.map((t) => {
                                         const active =
                                             (ai_history?.period || history_period) === t.id;
@@ -608,9 +601,9 @@ export default function Index({
                                                 key={t.id}
                                                 type="button"
                                                 onClick={() => switchHistory(t.id)}
-                                                className={`rounded px-3 py-1.5 text-sm font-semibold transition ${
+                                                className={`rounded px-2.5 py-1 text-[12px] font-semibold transition ${
                                                     active
-                                                        ? 'bg-white text-ink shadow-sm'
+                                                        ? 'bg-mist text-ink'
                                                         : 'text-ink-muted hover:text-ink'
                                                 }`}
                                             >
@@ -629,7 +622,7 @@ export default function Index({
                                             <div className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
                                                 Credits used
                                             </div>
-                                            <div className="mt-0.5 font-display text-2xl font-bold tabular-nums text-ink">
+                                            <div className="mt-0.5 text-lg font-semibold tabular-nums text-ink">
                                                 {ai_history.totals.credits.toLocaleString()}
                                             </div>
                                         </div>
@@ -637,7 +630,7 @@ export default function Index({
                                             <div className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
                                                 Tokens
                                             </div>
-                                            <div className="mt-0.5 font-display text-2xl font-bold tabular-nums text-ink">
+                                            <div className="mt-0.5 text-lg font-semibold tabular-nums text-ink">
                                                 {ai_history.totals.tokens.toLocaleString()}
                                             </div>
                                         </div>
@@ -645,7 +638,7 @@ export default function Index({
                                             <div className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
                                                 Events
                                             </div>
-                                            <div className="mt-0.5 font-display text-2xl font-bold tabular-nums text-ink">
+                                            <div className="mt-0.5 text-lg font-semibold tabular-nums text-ink">
                                                 {ai_history.totals.events.toLocaleString()}
                                             </div>
                                         </div>
@@ -859,6 +852,7 @@ export default function Index({
                         </section>
                     </div>
                 ) : null}
+                </div>
             </div>
         </AuthenticatedLayout>
     );

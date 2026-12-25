@@ -22,13 +22,20 @@ class ProvisionClientWorkspace
     /**
      * Pick the best workspace to open after login (paid/team workspaces first).
      */
-    public function resolveActive(User $user): ?Workspace
+    public function resolveActive(User $user, ?string $preferredId = null): ?Workspace
     {
         /** @var Collection<int, Workspace> $workspaces */
         $workspaces = $this->visibleWorkspaces->forUser($user);
 
         if ($workspaces->isEmpty()) {
             return null;
+        }
+
+        if ($preferredId) {
+            $preferred = $workspaces->firstWhere('id', $preferredId);
+            if ($preferred) {
+                return $preferred;
+            }
         }
 
         $plans = app(PlanAccess::class);

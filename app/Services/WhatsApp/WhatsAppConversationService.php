@@ -109,6 +109,10 @@ class WhatsAppConversationService
             return ['ok' => false, 'message' => null, 'error' => 'Message body is required.', 'conversation' => $conversation];
         }
 
+        if ($conversation->channel === 'web') {
+            return $this->sendWebsiteReply($workspace, $conversation, $body, $user, $template);
+        }
+
         $provider = $this->integrations->whatsappProvider($workspace);
         if ($provider === 'none') {
             return [
@@ -322,6 +326,48 @@ class WhatsAppConversationService
         }
 
         return $msg;
+    }
+
+    /**
+     * Website chats stay in this database. They are not sent through WhatsApp.
+     *
+     * @return array{ok:bool, message:?WhatsappMessage, error:?string, conversation:WhatsappConversation}
+     */
+    private function sendWebsiteReply(
+        Workspace $workspace,
+        WhatsappConversation $conversation,
+        string $body,
+        ?User $user,
+        ?ChannelMessageTemplate $template
+    ): array {
+        $rendered = $body;
+        if ($template) {
+            $rendered = $this->templates->render((string) $template->body, $workspace, $conversation->lead);
+        }
+
+        $msg = WhatsappMessage::query()->create([
+            'whatsapp_conversation_id' => $conversation->id,
+            'user_id' => $user?->id,
+            'direction' => 'outbound',
+            'body' => $rendered,
+            'status' => 'sent',
+            'template_name' => $template?->name,
+            'meta' => ['channel' => 'web'],
+            'sent_at' => now(),
+        ]);
+
+        $conversation->update([
+            'last_message_preview' => Str::limit($rendered, 140),
+            'last_message_at' => now(),
+            'status' => 'open',
+        ]);
+
+        return [
+            'ok' => true,
+            'message' => $msg,
+            'error' => null,
+            'conversation' => $conversation->fresh(),
+        ];
     }
 
     private function isOptOutKeyword(string $text): bool

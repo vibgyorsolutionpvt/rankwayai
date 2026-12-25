@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\WorkspaceRole;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\ActiveWorkspaceStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -126,6 +127,54 @@ class WorkspacePageTest extends TestCase
             ->from('/studio/cards/'.$cardId.'/edit')
             ->post(route('workspaces.switch', $b), ['redirect' => 'back'])
             ->assertRedirect(route('studio.cards.index'));
+
+        $this->assertSame($b->id, session('active_workspace_id'));
+    }
+
+    public function test_workspace_switch_is_remembered_after_session_reset(): void
+    {
+        $user = User::factory()->create();
+        $a = Workspace::factory()->create(['name' => 'Alpha']);
+        $b = Workspace::factory()->create(['name' => 'Beta']);
+        $a->users()->attach($user->id, ['role' => WorkspaceRole::Owner->value]);
+        $b->users()->attach($user->id, ['role' => WorkspaceRole::Owner->value]);
+
+        $this->actingAs($user)
+            ->withSession(['active_workspace_id' => $a->id])
+            ->post(route('workspaces.switch', $b), ['redirect' => 'back'])
+            ->assertRedirect()
+            ->assertPlainCookie(ActiveWorkspaceStore::COOKIE, $user->id.'|'.$b->id);
+
+        $this->flushSession();
+
+        $this->actingAs($user)
+            ->withUnencryptedCookie(ActiveWorkspaceStore::COOKIE, $user->id.'|'.$b->id)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('activeWorkspace.id', $b->id)
+                ->where('activeWorkspace.name', 'Beta'));
+
+        $this->assertSame($b->id, session('active_workspace_id'));
+    }
+
+    public function test_login_restores_remembered_workspace(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'owner@example.test',
+            'password' => 'Password1!',
+        ]);
+        $a = Workspace::factory()->create(['name' => 'Alpha']);
+        $b = Workspace::factory()->create(['name' => 'Zulu']);
+        $a->users()->attach($user->id, ['role' => WorkspaceRole::Owner->value]);
+        $b->users()->attach($user->id, ['role' => WorkspaceRole::Owner->value]);
+
+        $this->withUnencryptedCookie(ActiveWorkspaceStore::COOKIE, $user->id.'|'.$b->id)
+            ->post('/login', [
+                'email' => 'owner@example.test',
+                'password' => 'Password1!',
+            ])
+            ->assertRedirect();
 
         $this->assertSame($b->id, session('active_workspace_id'));
     }

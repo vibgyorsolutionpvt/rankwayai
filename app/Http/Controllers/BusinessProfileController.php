@@ -68,7 +68,7 @@ class BusinessProfileController extends Controller
         $active = $workspaces->firstWhere('id', $activeId) ?? $workspaces->first();
 
         if ($active) {
-            $request->session()->put('active_workspace_id', $active['id']);
+            \App\Support\ActiveWorkspaceStore::remember($request, $active['id']);
         }
 
         return Inertia::render('Business/Profile', [

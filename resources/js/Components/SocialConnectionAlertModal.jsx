@@ -247,7 +247,7 @@ export default function SocialConnectionAlertModal() {
                                 {account.reconnect_url ? (
                                     <a
                                         href={account.reconnect_url}
-                                        className="inline-flex items-center gap-1.5 rounded-lg border border-signal bg-signal px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-signal-strong active:scale-98"
+                                        className="inline-flex h-7 items-center gap-1.5 rounded-[6px] bg-[#202020] px-2.5 text-[12px] font-medium text-white transition hover:bg-black"
                                     >
                                         <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
                                             <path fillRule="evenodd" d="M15.312 11.424a5.5 5.5 0 01-9.201 2.466l-.312-.311h2.433a.75.75 0 000-1.5H3.75a.75.75 0 00-.75.75v4.482a.75.75 0 001.5 0v-2.227l.385.385a7 7 0 0011.83-3.218.75.75 0 00-1.403-.427zM4.688 8.576a5.5 5.5 0 019.201-2.466l.312.311H11.77a.75.75 0 000 1.5h4.482a.75.75 0 00.75-.75V2.689a.75.75 0 00-1.5 0v2.227l-.385-.385a7 7 0 00-11.83 3.218.75.75 0 001.403.427z" clipRule="evenodd" />

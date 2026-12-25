@@ -49,7 +49,7 @@ export default function MarketingLayout({
                 <header className="sticky top-0 z-50 border-b border-line/70 bg-mist/90 backdrop-blur-sm">
                     <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-5">
                         <Link href="/" className="flex items-center" aria-label="RankwayAI home">
-                            <BrandLogo className="h-9 w-auto sm:h-10" />
+                            <BrandLogo className="text-[20px] sm:text-[22px]" />
                         </Link>
 
                         <nav
@@ -78,7 +78,7 @@ export default function MarketingLayout({
                             {user ? (
                                 <Link
                                     href={route('home')}
-                                    className="rounded-md bg-signal px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-signal-strong"
+                                    className="rounded-[6px] bg-[#202020] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-black"
                                 >
                                     Open app
                                 </Link>
@@ -133,7 +133,7 @@ export default function MarketingLayout({
                 <footer className="border-t border-line bg-white/80">
                     <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-center gap-2.5">
-                            <BrandLogo className="h-8 w-auto max-w-[160px]" />
+                            <BrandLogo className="text-[16px]" />
                             <p className="max-w-xs text-xs leading-relaxed text-ink-muted">
                                 Marketing OS for SEO, Search Console, social, WhatsApp, and CRM.
                             </p>

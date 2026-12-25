@@ -33,6 +33,89 @@ class CrmLeadDetailTest extends TestCase
         return [$user, $workspace];
     }
 
+    public function test_manual_lead_stores_requirement_timeline_and_budget(): void
+    {
+        [$user, $workspace] = $this->memberWithWorkspace();
+
+        $this->actingAs($user)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->post(route('crm.store'), [
+                'name' => 'Anil',
+                'phone' => '+919889995999',
+                'company' => 'Vibgyor',
+                'looking_for' => 'Mobile app',
+                'requirement' => 'Cab booking app',
+                'timeline' => '2 months',
+                'budget' => '2 lakh',
+                'notes' => 'Call after 6',
+            ])
+            ->assertRedirect();
+
+        $lead = CrmLead::query()->where('workspace_id', $workspace->id)->first();
+        $this->assertNotNull($lead);
+        $this->assertSame('Mobile app', $lead->looking_for);
+        $this->assertSame('Cab booking app', $lead->requirement);
+        $this->assertSame('2 months', $lead->timeline);
+        $this->assertSame('2 lakh', $lead->budget);
+        $this->assertSame('Vibgyor', $lead->company);
+    }
+
+    public function test_only_admin_assignee_or_manual_creator_can_edit_a_lead(): void
+    {
+        [$owner, $workspace] = $this->memberWithWorkspace();
+        $creator = User::factory()->create();
+        $other = User::factory()->create();
+        $workspace->users()->attach($creator->id, ['role' => WorkspaceRole::Editor->value]);
+        $workspace->users()->attach($other->id, ['role' => WorkspaceRole::Editor->value]);
+
+        $this->actingAs($creator)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->post(route('crm.store'), [
+                'name' => 'Manual lead',
+                'phone' => '+919800000001',
+            ])
+            ->assertRedirect();
+
+        $manual = CrmLead::query()->where('name', 'Manual lead')->first();
+        $this->assertSame($creator->id, $manual->created_by);
+
+        $this->actingAs($creator)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->patch(route('crm.update', $manual), ['stage' => 'contacted'])
+            ->assertRedirect();
+        $this->assertSame('contacted', $manual->fresh()->stage);
+
+        $this->actingAs($other)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->patch(route('crm.update', $manual), ['stage' => 'qualified'])
+            ->assertForbidden();
+
+        $website = CrmLead::query()->create([
+            'workspace_id' => $workspace->id,
+            'name' => 'Website lead',
+            'phone' => '+919800000002',
+            'stage' => 'new',
+            'source' => 'website',
+            'created_by' => $creator->id,
+        ]);
+
+        $this->actingAs($creator)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->patch(route('crm.update', $website), ['stage' => 'contacted'])
+            ->assertForbidden();
+
+        $this->actingAs($owner)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->patch(route('crm.update', $website), ['assigned_user_id' => $other->id])
+            ->assertRedirect();
+
+        $this->actingAs($other)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->patch(route('crm.update', $website), ['stage' => 'qualified'])
+            ->assertRedirect();
+        $this->assertSame('qualified', $website->fresh()->stage);
+    }
+
     public function test_lead_show_notes_and_stage_timeline(): void
     {
         [$user, $workspace] = $this->memberWithWorkspace();
@@ -155,25 +238,58 @@ class CrmLeadDetailTest extends TestCase
             'name' => 'Ravi',
             'phone' => '+919111111111',
             'stage' => 'new',
-            'source' => 'manual',
+            'source' => 'website',
+            'notes' => "Website chat: Looking for: Mobile app\nApp mein kya chahiye? Cab",
         ]);
+
+        WhatsappConversation::query()->create([
+            'workspace_id' => $workspace->id,
+            'phone' => 'w'.str_repeat('b', 20),
+            'channel' => 'web',
+            'crm_lead_id' => $lead->id,
+            'contact_name' => 'Ravi',
+            'status' => 'open',
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->get(route('crm.show', $lead))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->has('conversations', 0));
 
         $this->actingAs($user)
             ->withSession(['active_workspace_id' => $workspace->id])
             ->post(route('crm.whatsapp.open', $lead))
             ->assertRedirect(route('whatsapp.index', [
                 'view' => 'conversations',
-                'conversation' => WhatsappConversation::query()->first()->id,
-            ]));
+                'conversation' => WhatsappConversation::query()->where('channel', 'whatsapp')->first()->id,
+            ]))
+            ->assertSessionHas('whatsapp_draft', fn ($draft) => str_contains($draft, 'Ravi') && str_contains($draft, 'Cab'));
 
-        $conversation = WhatsappConversation::query()->first();
+        $conversation = WhatsappConversation::query()->where('channel', 'whatsapp')->first();
         $this->assertNotNull($conversation);
         $this->assertSame($lead->id, $conversation->crm_lead_id);
         $this->assertSame('+919111111111', $conversation->phone);
-        $this->assertDatabaseHas('crm_lead_activities', [
-            'crm_lead_id' => $lead->id,
-            'type' => 'whatsapp',
-        ]);
+        $this->assertSame(1, WhatsappConversation::query()->where('channel', 'whatsapp')->count());
+
+        $this->actingAs($user)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->get(route('whatsapp.index', [
+                'view' => 'conversations',
+                'conversation' => $conversation->id,
+            ]))
+            ->assertInertia(fn ($page) => $page
+                ->where('replyDraft', fn ($draft) => str_contains($draft, 'Name: Ravi') && str_contains($draft, 'Cab')));
+
+        $this->actingAs($user)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->post(route('crm.whatsapp.open', $lead))
+            ->assertRedirect(route('whatsapp.index', [
+                'view' => 'conversations',
+                'conversation' => $conversation->id,
+            ]))
+            ->assertSessionMissing('whatsapp_draft');
+        $this->assertSame(1, WhatsappConversation::query()->where('channel', 'whatsapp')->count());
     }
 
     public function test_lead_can_upload_download_and_remove_pdf_xls_images(): void

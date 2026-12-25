@@ -63,7 +63,7 @@ export default class ErrorBoundary extends React.Component {
                             <button
                                 type="button"
                                 onClick={() => window.location.reload()}
-                                className="rounded-lg border border-signal bg-signal px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-signal-strong"
+                                className="inline-flex h-7 items-center rounded-[6px] bg-[#202020] px-2.5 text-[12px] font-medium text-white hover:bg-black"
                             >
                                 Reload page
                             </button>

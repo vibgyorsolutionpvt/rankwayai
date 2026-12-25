@@ -71,7 +71,18 @@ export default function Index({
     provider = 'none',
     plan = null,
     meta_setup = null,
-    chatbot = { enabled: false, preset: null, mode: 'custom', fallback: '', rules: [] },
+    chatbot = {
+        enabled: false,
+        preset: null,
+        mode: 'custom',
+        name: '',
+        fallback: '',
+        rules: [],
+        flows: [],
+        public_key: null,
+        catalog_base_url: '',
+        catalog_api_key_set: false,
+    },
     conversations = [],
     inbox = 'all',
     inboxFilters = {},
@@ -91,6 +102,7 @@ export default function Index({
     leadImportFields = [],
     audienceOptions = null,
     counts = {},
+    replyDraft = '',
 }) {
     const sendLocked = plan && !plan.features?.channel_send;
     const notConnected = provider === 'none';
@@ -98,6 +110,9 @@ export default function Index({
     const [editingTemplateId, setEditingTemplateId] = useState(null);
 
     const replyForm = useForm({ body: '', template_id: '', as_template: false });
+    useEffect(() => {
+        if (replyDraft) replyForm.setData('body', replyDraft);
+    }, [replyDraft]);
     const startForm = useForm({
         phone: '',
         crm_lead_id: '',
@@ -233,10 +248,9 @@ export default function Index({
             }
         >
             <Head title="WhatsApp" />
-            <div className="atlas-shell space-y-4">
-                <section className="atlas-panel relative overflow-hidden border border-emerald-100 bg-gradient-to-br from-white via-white to-emerald-50/80 shadow-sm">
-                    <div className="h-1 bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400" />
-                    <div className="flex flex-col justify-between gap-5 p-5 sm:p-6 xl:flex-row xl:items-center">
+            <div className="app-page space-y-3">
+                <section className="app-card p-4">
+                    <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
                         <div className="min-w-0">
                             <div className="mb-3 flex flex-wrap items-center gap-2.5">
                                 <span
@@ -263,11 +277,11 @@ export default function Index({
                                           : 'WhatsApp Business'}
                                 </span>
                             </div>
-                            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                            <h1 className="text-sm font-semibold text-ink">
                                 WhatsApp inbox
                             </h1>
-                            <p className="mt-1 max-w-xl text-sm leading-6 text-slate-600">
-                                Your conversations, templates, and campaigns in one place.
+                            <p className="mt-0.5 max-w-xl text-sm text-ink-muted">
+                                Conversations, templates, and campaigns.
                             </p>
                             {meta_setup?.verified_phone || meta_setup?.verified_name ? (
                                 <p className="mt-4 inline-flex max-w-full items-center gap-2 rounded-xl border border-emerald-100 bg-white px-3 py-2 text-xs text-slate-500 shadow-sm">
@@ -331,7 +345,7 @@ export default function Index({
                     </section>
                 ) : null}
 
-                <section className="flex flex-wrap gap-1 rounded-lg border border-line bg-white p-1 shadow-sm">
+                <section className="flex flex-wrap gap-1 border-b border-line">
                     {TABS.map((tab) => {
                         const active = view === tab.id;
                         return (
@@ -340,10 +354,10 @@ export default function Index({
                                 type="button"
                                 onClick={() => setView(tab.id)}
                                 className={
-                                    'rounded-md border px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/30 ' +
+                                    '-mb-px border-b-2 px-3 py-2 text-[13px] font-medium transition ' +
                                     (active
-                                        ? 'border-signal bg-signal text-white shadow-sm'
-                                        : 'border-line bg-mist/60 text-ink-soft hover:border-signal/40 hover:bg-signal-soft/50 hover:text-signal-strong')
+                                        ? 'border-ink text-ink'
+                                        : 'border-transparent text-ink-muted hover:text-ink')
                                 }
                             >
                                 {tab.label}
@@ -387,6 +401,7 @@ export default function Index({
                         currentUserId={currentUserId}
                         seesAllConversations={seesAllConversations}
                         creditsAvailable={creditsAvailable}
+                        botEnabled={!!chatbot.enabled && !notConnected}
                     />
                 ) : null}
 
@@ -432,17 +447,9 @@ function Stat({ label, value }) {
     };
 
     return (
-        <div
-            className={
-                'rounded-xl border px-3 py-3 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 ' +
-                (tones[label] || 'border-line bg-white text-ink-muted')
-            }
-        >
-            <div className="font-display text-2xl font-bold leading-7 text-slate-900">{value}</div>
-            <div className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold">
-                <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
-                {label}
-            </div>
+        <div className="app-stat">
+            <div className="text-[11px] font-medium text-ink-muted">{label}</div>
+            <div className="mt-0.5 text-lg font-semibold tabular-nums text-ink">{value}</div>
         </div>
     );
 }
@@ -538,7 +545,27 @@ function ConversationsView({
     currentUserId = null,
     seesAllConversations = false,
     creditsAvailable = 0,
+    botEnabled = false,
 }) {
+    const handling = (conversation) => {
+        if (!conversation) return null;
+        if (conversation.opted_out) return { kind: 'stopped', label: 'Stopped' };
+        if (conversation.assigned_user_id) {
+            return {
+                kind: 'person',
+                label: conversation.assigned_user_id === currentUserId ? 'You' : conversation.assigned_user_name || 'Team',
+            };
+        }
+        if (botEnabled) return { kind: 'bot', label: 'Bot' };
+        return { kind: 'waiting', label: 'Needs a person' };
+    };
+    const handlingClass = {
+        bot: 'bg-violet-50 text-violet-800',
+        person: 'bg-emerald-50 text-emerald-800',
+        waiting: 'bg-amber-50 text-amber-900',
+        stopped: 'bg-danger-soft text-danger',
+    };
+
     const startBodyRef = useRef(null);
     const threadRef = useRef(null);
     const [search, setSearch] = useState(inboxFilters.q || '');
@@ -644,13 +671,13 @@ function ConversationsView({
                     {seesAllConversations ? (
                         <div className="grid grid-cols-2 gap-1.5">
                             <SelectMenu
-                                buttonClassName="!py-1 !pl-2.5 !text-xs"
+                                buttonClassName="!h-7 !py-0 !pl-2.5 !text-xs"
                                 value={String(inboxFilters.member || '')}
                                 onChange={(value) => updateInbox({ member: value })}
                                 options={memberFilterOptions}
                             />
                             <SelectMenu
-                                buttonClassName="!py-1 !pl-2.5 !text-xs"
+                                buttonClassName="!h-7 !py-0 !pl-2.5 !text-xs"
                                 value={String(inboxFilters.campaign || '')}
                                 onChange={(value) => updateInbox({ campaign: value })}
                                 options={campaignFilterOptions}
@@ -693,7 +720,8 @@ function ConversationsView({
                     ) : (
                         visibleConversations.map((c) => {
                             const active = activeConversation?.id === c.id;
-                            const name = c.contact_name || c.phone;
+                            const website = c.channel === 'web';
+                            const name = website ? c.contact_name || 'Website visitor' : c.contact_name || c.phone;
                             return (
                                 <button
                                     key={c.id}
@@ -712,19 +740,25 @@ function ConversationsView({
                                             <span className={`truncate text-sm text-ink ${c.unread_count > 0 ? 'font-bold' : 'font-semibold'}`}>
                                                 {name}
                                             </span>
+                                            {website ? (
+                                                <span className="shrink-0 rounded bg-sky-50 px-1 text-[10px] font-medium text-sky-800">Website</span>
+                                            ) : null}
                                             {c.opted_out ? (
                                                 <span className="shrink-0 rounded bg-danger-soft px-1 text-[10px] font-medium text-danger">Opted out</span>
-                                            ) : c.window_open ? (
+                                            ) : website ? null : c.window_open ? (
                                                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" title="24h window open" />
                                             ) : null}
-                                            {c.assigned_user_name ? (
-                                                <span
-                                                    className="max-w-[90px] shrink-0 truncate rounded bg-mist px-1 text-[10px] font-medium text-ink-muted"
-                                                    title={`Assigned to ${c.assigned_user_name}`}
-                                                >
-                                                    {c.assigned_user_id === currentUserId ? 'You' : c.assigned_user_name}
-                                                </span>
-                                            ) : null}
+                                            {(() => {
+                                                const who = handling(c);
+                                                return (
+                                                    <span
+                                                        className={`max-w-[96px] shrink-0 truncate rounded px-1 text-[10px] font-semibold ${handlingClass[who.kind]}`}
+                                                        title={who.kind === 'bot' ? 'The bot is replying' : who.kind === 'person' ? `Talking with ${who.label}` : who.label}
+                                                    >
+                                                        {who.label}
+                                                    </span>
+                                                );
+                                            })()}
                                             <span className={`ml-auto shrink-0 text-[11px] ${c.unread_count > 0 ? 'font-semibold text-signal' : 'text-ink-muted'}`}>
                                                 {shortStamp(c.last_message_at)}
                                             </span>
@@ -734,7 +768,7 @@ function ConversationsView({
                                                 {c.last_message_preview || c.phone}
                                             </span>
                                             {c.unread_count > 0 ? (
-                                                <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-signal px-1 text-[10px] font-bold text-white">
+                                                <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[#202020] px-1 text-[10px] font-bold text-white">
                                                     {c.unread_count}
                                                 </span>
                                             ) : null}
@@ -792,7 +826,6 @@ function ConversationsView({
                                             value={String(startForm.data.crm_lead_id || '')}
                                             onChange={(v) => startForm.setData('crm_lead_id', v)}
                                             options={leadOptions}
-                                            buttonClassName="!py-1.5"
                                         />
                                     </div>
                                 </div>
@@ -811,7 +844,6 @@ function ConversationsView({
                                                 });
                                             }}
                                             options={templateOptions}
-                                            buttonClassName="!py-1.5"
                                         />
                                     </div>
                                 </div>
@@ -896,16 +928,31 @@ function ConversationsView({
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-white px-4 py-2.5">
                             <div className="flex min-w-0 items-center gap-3">
                                 <Avatar
-                                    name={activeConversation.contact_name || activeConversation.phone}
+                                    name={activeConversation.channel === 'web' ? activeConversation.contact_name || 'Website visitor' : activeConversation.contact_name || activeConversation.phone}
                                     seed={activeConversation.id}
                                 />
                                 <div className="min-w-0">
                                     <div className="truncate text-sm font-bold text-ink">
-                                        {activeConversation.contact_name || activeConversation.phone}
+                                        {activeConversation.channel === 'web'
+                                            ? activeConversation.contact_name || 'Website visitor'
+                                            : activeConversation.contact_name || activeConversation.phone}
                                     </div>
                                     <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
-                                        <span>{activeConversation.phone}</span>
-                                        {activeConversation.opted_out ? (
+                                        <span>{activeConversation.channel === 'web' ? 'Website chat' : activeConversation.phone}</span>
+                                        {activeConversation.channel === 'web' ? (
+                                            <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800">
+                                                Website
+                                            </span>
+                                        ) : null}
+                                        {(() => {
+                                            const who = handling(activeConversation);
+                                            return (
+                                                <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${handlingClass[who.kind]}`}>
+                                                    {who.kind === 'person' ? `With ${who.label}` : who.label}
+                                                </span>
+                                            );
+                                        })()}
+                                        {activeConversation.channel === 'web' ? null : activeConversation.opted_out ? (
                                             <span className="rounded bg-danger-soft px-1.5 py-0.5 text-[10px] font-semibold text-danger">
                                                 Opted out
                                             </span>
@@ -928,7 +975,7 @@ function ConversationsView({
                                 <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Assigned</span>
                                 <SelectMenu
                                     className="w-44"
-                                    buttonClassName="!py-1 !text-xs"
+                                    buttonClassName="!h-7 !py-0 !text-xs"
                                     value={String(activeConversation.assigned_user_id || '')}
                                     onChange={async (value) => {
                                         const handingOff =
@@ -1034,6 +1081,19 @@ function ConversationsView({
                                 submitReply();
                             }}
                         >
+                            {handling(activeConversation)?.kind === 'bot' ? (
+                                <p className="text-xs font-semibold text-violet-800">
+                                    The bot is replying. Assign this chat to a person to take over.
+                                </p>
+                            ) : handling(activeConversation)?.kind === 'person' ? (
+                                <p className="text-xs text-emerald-800">
+                                    A person is on this chat. The bot stays quiet.
+                                </p>
+                            ) : handling(activeConversation)?.kind === 'waiting' ? (
+                                <p className="text-xs text-amber-800">
+                                    The bot is off. Reply here, or assign the chat to a person.
+                                </p>
+                            ) : null}
                             {activeConversation.opted_out ? (
                                 <p className="text-xs font-semibold text-danger">
                                     This contact asked to stop messages. Sending is paused until{' '}
@@ -1047,7 +1107,7 @@ function ConversationsView({
                             <div className="flex flex-wrap items-center gap-3">
                                 <SelectMenu
                                     className="w-56"
-                                    buttonClassName="!py-1 !text-xs"
+                                    buttonClassName="!h-7 !py-0 !text-xs"
                                     disabled={activeConversation.opted_out}
                                     value={String(replyForm.data.template_id || '')}
                                     onChange={applyTemplateToReply}
@@ -1178,7 +1238,7 @@ function TemplatesView({
 
     return (
         <section className="space-y-4">
-            <div className="flex flex-wrap gap-1 rounded-lg border border-line bg-white p-1 shadow-sm">
+            <div className="app-seg">
                 {[
                     { id: 'list', label: 'List' },
                     { id: 'create', label: 'Create template' },
@@ -1189,10 +1249,8 @@ function TemplatesView({
                         aria-pressed={activeTab === tab.id}
                         onClick={() => setActiveTab(tab.id)}
                         className={
-                            'rounded-md border px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/30 ' +
-                            (activeTab === tab.id
-                                ? 'border-signal bg-signal text-white shadow-sm'
-                                : 'border-line bg-mist/60 text-ink-soft hover:border-signal/40 hover:bg-signal-soft/50 hover:text-signal-strong')
+                            'app-seg-btn ' +
+                            (activeTab === tab.id ? 'app-seg-btn-active' : '')
                         }
                     >
                         {tab.label}
@@ -2079,7 +2137,7 @@ function CampaignsView({
 
     return (
         <div className="space-y-4">
-            <div className="flex flex-wrap gap-1 rounded-lg border border-line bg-white p-1 shadow-sm">
+            <div className="app-seg">
                 {[
                     { id: 'list', label: `Campaigns${campaigns.length ? ` · ${campaigns.length}` : ''}` },
                     { id: 'create', label: 'Create campaign' },
@@ -2090,10 +2148,8 @@ function CampaignsView({
                         aria-pressed={activeTab === tab.id}
                         onClick={() => setActiveTab(tab.id)}
                         className={
-                            'rounded-md border px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/30 ' +
-                            (activeTab === tab.id
-                                ? 'border-signal bg-signal text-white shadow-sm'
-                                : 'border-line bg-mist/60 text-ink-soft hover:border-signal/40 hover:bg-signal-soft/50 hover:text-signal-strong')
+                            'app-seg-btn ' +
+                            (activeTab === tab.id ? 'app-seg-btn-active' : '')
                         }
                     >
                         {tab.label}
@@ -2205,7 +2261,7 @@ function CampaignsView({
                                         onClick={() => form.setData('recipient_mode', 'group')}
                                         className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold ${
                                             !typingNumbers
-                                                ? 'border-signal bg-signal/10 text-signal-strong'
+                                                ? 'border-[#202020] bg-[#202020] text-white'
                                                 : 'border-line bg-white text-ink-muted'
                                         }`}
                                     >
@@ -2216,7 +2272,7 @@ function CampaignsView({
                                         onClick={() => form.setData('recipient_mode', 'numbers')}
                                         className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold ${
                                             typingNumbers
-                                                ? 'border-signal bg-signal/10 text-signal-strong'
+                                                ? 'border-[#202020] bg-[#202020] text-white'
                                                 : 'border-line bg-white text-ink-muted'
                                         }`}
                                     >
@@ -2279,7 +2335,7 @@ function CampaignsView({
                                     className={`mb-2 rounded-lg border px-3 py-2 text-sm ${
                                         audience && audience.recipients === 0
                                             ? 'border-danger/30 bg-danger-soft'
-                                            : 'border-signal/20 bg-signal-soft'
+                                            : 'border-line bg-[#f7f8fa]'
                                     }`}
                                 >
                                     {audience ? (
@@ -2386,7 +2442,7 @@ function CampaignsView({
                                                 onClick={() => form.setData('delivery', option.id)}
                                                 className={`rounded-lg border px-3 py-2 text-sm font-semibold ${
                                                     form.data.delivery === option.id
-                                                        ? 'border-signal bg-signal/10 text-signal-strong'
+                                                        ? 'border-[#202020] bg-[#202020] text-white'
                                                         : 'border-line bg-white text-ink-muted'
                                                 } ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
                                             >
@@ -2639,7 +2695,6 @@ function CampaignsView({
                                 onChange={(value) => importForm.setData('crm_lead_group_id', value)}
                                 placeholder={importableGroups.length ? 'Choose group' : 'Create a group first'}
                                 disabled={importableGroups.length === 0}
-                                buttonClassName="!py-1.5"
                                 options={importableGroups.map((group) => ({
                                     value: String(group.id),
                                     label: `${group.name} · ${group.leads_count.toLocaleString()}`,
@@ -3018,12 +3073,71 @@ function GroupMembers({ group, onBack }) {
     );
 }
 
+function WebsiteEmbed({ publicKey }) {
+    const [copied, setCopied] = useState(false);
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const snippet = publicKey
+        ? `<script src="${origin}/chat.js" data-key="${publicKey}" async></script>`
+        : '';
+
+    return (
+        <section className="atlas-panel overflow-hidden rounded-2xl border border-violet-100 shadow-sm">
+            <div className="border-b border-violet-100 bg-violet-50/70 px-4 py-3 sm:px-5">
+                <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-violet-700">
+                    Website
+                </div>
+                <h3 className="mt-0.5 text-base font-bold text-ink">Embed on any site</h3>
+            </div>
+            <div className="space-y-3 p-4 sm:p-5">
+                <p className="max-w-2xl text-sm leading-5 text-ink-muted">
+                    Paste this script before the closing body tag. Visitors chat on that site. Replies use this workspace’s chatbot, and every message stays in RankwayAI.
+                </p>
+                {snippet ? (
+                    <div className="rounded-xl border border-line bg-mist/50 px-3 py-3">
+                        <div className="flex items-center justify-between gap-2">
+                            <div className="text-[10px] font-bold uppercase tracking-wide text-ink-muted">
+                                Embed script
+                            </div>
+                            <button
+                                type="button"
+                                className="text-[11px] font-semibold text-violet-800 underline"
+                                onClick={async () => {
+                                    try {
+                                        await navigator.clipboard.writeText(snippet);
+                                        setCopied(true);
+                                        window.setTimeout(() => setCopied(false), 1500);
+                                    } catch {
+                                        setCopied(false);
+                                    }
+                                }}
+                            >
+                                {copied ? 'Copied' : 'Copy'}
+                            </button>
+                        </div>
+                        <code className="mt-2 block break-all font-mono text-xs leading-5 text-ink">{snippet}</code>
+                    </div>
+                ) : (
+                    <p className="rounded-xl border border-dashed border-line px-3 py-3 text-sm text-ink-muted">
+                        Save the chatbot once. The embed script appears here.
+                    </p>
+                )}
+            </div>
+        </section>
+    );
+}
+
 function ChatbotView({ chatbot, connected, number }) {
     const form = useForm({
         enabled: !!chatbot.enabled,
         mode: chatbot.preset || 'custom',
+        name: chatbot.name || '',
+        catalog_base_url: chatbot.catalog_base_url || '',
+        catalog_api_key: '',
         fallback: chatbot.fallback || '',
         rules: chatbot.rules?.length ? chatbot.rules : [{ keyword: '', reply: '' }],
+        flows: chatbot.flows?.length
+            ? chatbot.flows
+            : [{ label: '', fields: [{ label: '', ask: '' }] }],
     });
 
     const setRule = (index, key, value) => {
@@ -3031,107 +3145,405 @@ function ChatbotView({ chatbot, connected, number }) {
         form.setData('rules', rules);
     };
 
+    const setFlowLabel = (index, label) => {
+        form.setData(
+            'flows',
+            form.data.flows.map((flow, i) => (i === index ? { ...flow, label } : flow)),
+        );
+    };
+
+    const setFlowField = (flowIndex, fieldIndex, key, value) => {
+        form.setData(
+            'flows',
+            form.data.flows.map((flow, i) =>
+                i === flowIndex
+                    ? {
+                          ...flow,
+                          fields: flow.fields.map((field, n) => (n === fieldIndex ? { ...field, [key]: value } : field)),
+                      }
+                    : flow,
+            ),
+        );
+    };
+
+    const [section, setSection] = useState('replies');
+    const script = chatbot.preset === 'travel' || chatbot.preset === 'software';
+    const live = connected && form.data.enabled;
+    const catalogUrl = form.data.catalog_base_url.trim();
+    const catalogReady = /^https?:\/\/.+/i.test(catalogUrl);
+    const catalogPath = chatbot.preset === 'travel' ? '/tours' : '/catalog';
+    const sections = [
+        { id: 'replies', label: 'Replies' },
+        { id: 'catalog', label: 'Catalog' },
+        { id: 'website', label: 'Website' },
+    ];
+
+    useEffect(() => {
+        if (form.errors.catalog_base_url) {
+            setSection('catalog');
+        }
+    }, [form.errors.catalog_base_url]);
+
     return (
         <form
-            className="atlas-panel space-y-4 p-4"
+            className="space-y-4"
             onSubmit={(event) => {
                 event.preventDefault();
-                form
-                    .transform((data) => ({
-                        ...data,
-                        rules: data.rules.filter((rule) => rule.keyword.trim() && rule.reply.trim()),
-                    }))
-                    .put(route('whatsapp.chatbot'));
+                form.transform((data) => ({
+                    ...data,
+                    rules: data.rules.filter((rule) => rule.keyword.trim() && rule.reply.trim()),
+                    flows: (data.flows || [])
+                        .map((flow) => ({
+                            label: flow.label.trim(),
+                            fields: flow.fields
+                                .filter((field) => field.label.trim() && field.ask.trim())
+                                .map((field) => ({ label: field.label.trim(), ask: field.ask.trim() })),
+                        }))
+                        .filter((flow) => flow.label && flow.fields.length),
+                }));
+                form.put(route('whatsapp.chatbot'), {
+                    onError: (errors) => {
+                        if (errors.catalog_base_url) {
+                            setSection('catalog');
+                        }
+                        const message = Object.values(errors).find((value) => typeof value === 'string');
+                        if (message) {
+                            toast.error(message);
+                        }
+                    },
+                });
             }}
         >
-            <div>
-                <h2 className="font-display text-lg font-bold text-ink">WhatsApp chatbot</h2>
-                <p className="mt-1 text-sm text-ink-muted">
-                    {connected
-                        ? `Replies go from this workspace’s connected number${number ? ` ${number}` : ''}. A separate bot number is not used.`
-                        : 'Connect WhatsApp in Setup first. The chatbot uses that same number.'}
-                </p>
-            </div>
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">
-                <span className="text-sm font-semibold text-ink">Reply automatically</span>
-                <Toggle checked={form.data.enabled} onChange={(value) => form.setData('enabled', value)} />
-            </div>
-            {chatbot.preset === 'travel' ? (
-                <div className="rounded-lg border border-line bg-mist/40 px-3 py-3 text-sm text-ink">
-                    <p className="font-semibold">Travel enquiry for this workspace</p>
-                    <ol className="mt-2 list-decimal space-y-1 pl-5">
-                        <li>Tour package — destination, date, travellers</li>
-                        <li>Transfer — pickup, drop, date and time, passengers</li>
-                        <li>Hotel — city, check-in, check-out, guests</li>
-                        <li>Flight — from, to, date, passengers</li>
-                        <li>Bus — from, to, date, seats</li>
-                    </ol>
-                    <p className="mt-2 text-ink-muted">Customer replies Hi, then a number. The enquiry stays in this workspace only.</p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="app-seg">
+                    {sections.map((tab) => {
+                        const active = section === tab.id;
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => setSection(tab.id)}
+                                className={
+                                    'app-seg-btn ' +
+                                    (active ? 'app-seg-btn-active' : '')
+                                }
+                            >
+                                {tab.label}
+                            </button>
+                        );
+                    })}
                 </div>
-            ) : null}
-            {chatbot.preset === 'software' ? (
-                <div className="rounded-lg border border-line bg-mist/40 px-3 py-3 text-sm text-ink">
-                    <p className="font-semibold">Software enquiry for this workspace</p>
-                    <ol className="mt-2 list-decimal space-y-1 pl-5">
-                        <li>Website — what to build, timeline, budget</li>
-                        <li>Mobile app — what to build, timeline, budget</li>
-                        <li>Custom software — what to build, timeline, budget</li>
-                    </ol>
-                    <p className="mt-2 text-ink-muted">Customer replies Hi, then a number. The enquiry stays in this workspace only.</p>
+                <div
+                    className="flex items-center gap-3 rounded-lg border border-line bg-white px-3 py-1.5 shadow-sm"
+                    title={connected ? 'Turn automatic replies on or off' : 'Connect WhatsApp before going live'}
+                >
+                    <span className={'text-xs font-semibold ' + (connected ? 'text-ink' : 'text-ink-muted')}>
+                        {live ? 'Live' : 'Paused'}
+                    </span>
+                    <Toggle
+                        checked={live}
+                        disabled={!connected}
+                        onChange={(value) => form.setData('enabled', value)}
+                    />
                 </div>
-            ) : null}
-            {chatbot.preset ? null : (
-            <>
-            <div>
-                <InputLabel value="If no keyword matches" />
-                <textarea
-                    className="atlas-input mt-1.5 min-h-20 w-full"
-                    maxLength={1000}
-                    value={form.data.fallback}
-                    onChange={(event) => form.setData('fallback', event.target.value)}
-                    placeholder="Hi, thanks for messaging us. A teammate will reply shortly."
-                />
             </div>
-            <div className="space-y-2">
-                <InputLabel value="Keyword replies" />
-                {form.data.rules.map((rule, index) => (
-                    <div key={index} className="grid gap-2 sm:grid-cols-[160px_1fr_auto]">
-                        <TextInput
-                            value={rule.keyword}
-                            placeholder="price"
-                            onChange={(event) => setRule(index, 'keyword', event.target.value)}
-                        />
-                        <TextInput
-                            value={rule.reply}
-                            placeholder="Plans start at ₹999."
-                            onChange={(event) => setRule(index, 'reply', event.target.value)}
-                        />
-                        <SecondaryButton
-                            type="button"
-                            onClick={() =>
-                                form.setData(
-                                    'rules',
-                                    form.data.rules.filter((_, i) => i !== index),
-                                )
+
+            {section === 'replies' ? (
+            <section className="atlas-panel overflow-hidden rounded-2xl border border-sky-100 shadow-sm">
+                <div className="h-1 bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400" />
+                <div className="space-y-4 p-4 sm:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-sky-700">
+                                Chatbot
+                            </div>
+                            <h2 className="font-display text-lg font-bold text-ink">Automatic replies</h2>
+                            <p className="mt-1 max-w-2xl text-sm leading-5 text-ink-muted">
+                                {connected
+                                    ? `Replies go from this workspace’s number${number ? ` ${number}` : ''}. A separate bot number is not used.`
+                                    : 'Connect WhatsApp in Setup first. The chatbot uses that same number.'}
+                            </p>
+                        </div>
+                        <span
+                            className={
+                                'rounded-full px-3 py-1.5 text-xs font-bold ' +
+                                (live ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600')
                             }
                         >
-                            Remove
+                            {live ? 'Live' : 'Paused'}
+                        </span>
+                    </div>
+
+                    {chatbot.preset ? (
+                        <div>
+                            <InputLabel value="Bot name" />
+                            <TextInput
+                                className="mt-1.5 block w-full max-w-sm"
+                                value={form.data.name}
+                                maxLength={40}
+                                placeholder="Aria"
+                                onChange={(event) => form.setData('name', event.target.value)}
+                            />
+                            <p className="mt-1 max-w-2xl text-xs leading-5 text-ink-muted">
+                                {form.data.name.trim()
+                                    ? `The bot replies only when a message includes “${form.data.name.trim()}”. Other messages stay quiet. Then the customer picks a number.`
+                                    : 'Add a name. Until a name is saved, the bot replies to Hi, Hello, or Enquiry.'}
+                            </p>
+                        </div>
+                    ) : null}
+                </div>
+            </section>
+            ) : null}
+
+            {section === 'replies' && script ? (
+                <section className="atlas-panel overflow-hidden rounded-2xl border border-emerald-100 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-100 bg-emerald-50/70 px-4 py-3 sm:px-5">
+                        <div>
+                            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-700">
+                                {chatbot.preset === 'travel' ? 'Travel' : 'Software'}
+                            </div>
+                            <h3 className="mt-0.5 text-base font-bold text-ink">Enquiry script</h3>
+                        </div>
+                        <SecondaryButton
+                            type="button"
+                            disabled={form.data.flows.length >= 8}
+                            onClick={() =>
+                                form.setData('flows', [
+                                    ...form.data.flows,
+                                    { label: '', fields: [{ label: '', ask: '' }] },
+                                ])
+                            }
+                        >
+                            Add option
                         </SecondaryButton>
                     </div>
-                ))}
-                <SecondaryButton
-                    type="button"
-                    onClick={() => form.setData('rules', [...form.data.rules, { keyword: '', reply: '' }])}
-                >
-                    Add keyword
-                </SecondaryButton>
+                    <div className="space-y-3 p-4 sm:p-5">
+                        <p className="text-xs leading-5 text-ink-muted">
+                            Customers pick a number. The bot then asks these questions in order. Save to apply.
+                        </p>
+                        {form.data.flows.map((flow, index) => (
+                            <div key={index} className="rounded-xl border border-line bg-white p-3">
+                                <div className="flex items-center gap-2">
+                                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-800">
+                                        {index + 1}
+                                    </span>
+                                    <TextInput
+                                        className="block w-full"
+                                        value={flow.label}
+                                        maxLength={40}
+                                        placeholder="Option name"
+                                        onChange={(event) => setFlowLabel(index, event.target.value)}
+                                    />
+                                    <SecondaryButton
+                                        type="button"
+                                        disabled={form.data.flows.length === 1}
+                                        onClick={() =>
+                                            form.setData(
+                                                'flows',
+                                                form.data.flows.filter((_, i) => i !== index),
+                                            )
+                                        }
+                                    >
+                                        Remove
+                                    </SecondaryButton>
+                                </div>
+                                {form.errors[`flows.${index}.label`] ? (
+                                    <p className="mt-1 text-xs text-rose-600">{form.errors[`flows.${index}.label`]}</p>
+                                ) : null}
+                                <div className="mt-3 space-y-2 pl-9">
+                                    {flow.fields.map((field, fieldIndex) => (
+                                        <div key={fieldIndex} className="grid gap-2 sm:grid-cols-[140px_1fr_auto]">
+                                            <TextInput
+                                                value={field.label}
+                                                maxLength={40}
+                                                placeholder="Note label"
+                                                onChange={(event) => setFlowField(index, fieldIndex, 'label', event.target.value)}
+                                            />
+                                            <TextInput
+                                                value={field.ask}
+                                                maxLength={200}
+                                                placeholder="Question the bot asks"
+                                                onChange={(event) => setFlowField(index, fieldIndex, 'ask', event.target.value)}
+                                            />
+                                            <SecondaryButton
+                                                type="button"
+                                                disabled={flow.fields.length === 1}
+                                                onClick={() =>
+                                                    form.setData(
+                                                        'flows',
+                                                        form.data.flows.map((item, i) =>
+                                                            i === index
+                                                                ? {
+                                                                      ...item,
+                                                                      fields: item.fields.filter((_, n) => n !== fieldIndex),
+                                                                  }
+                                                                : item,
+                                                        ),
+                                                    )
+                                                }
+                                            >
+                                                Remove
+                                            </SecondaryButton>
+                                        </div>
+                                    ))}
+                                    <SecondaryButton
+                                        type="button"
+                                        disabled={flow.fields.length >= 6}
+                                        onClick={() =>
+                                            form.setData(
+                                                'flows',
+                                                form.data.flows.map((item, i) =>
+                                                    i === index
+                                                        ? { ...item, fields: [...item.fields, { label: '', ask: '' }] }
+                                                        : item,
+                                                ),
+                                            )
+                                        }
+                                    >
+                                        Add question
+                                    </SecondaryButton>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+            ) : null}
+            {section === 'replies' && !script ? (
+                <section className="atlas-panel overflow-hidden rounded-2xl border border-line shadow-sm">
+                    <div className="border-b border-line bg-mist/50 px-4 py-3 sm:px-5">
+                        <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-muted">
+                            Replies
+                        </div>
+                        <h3 className="mt-0.5 text-base font-bold text-ink">Keyword replies</h3>
+                    </div>
+                    <div className="space-y-4 p-4 sm:p-5">
+                        <div>
+                            <InputLabel value="If no keyword matches" />
+                            <textarea
+                                className="atlas-input mt-1.5 min-h-20 w-full"
+                                maxLength={1000}
+                                value={form.data.fallback}
+                                onChange={(event) => form.setData('fallback', event.target.value)}
+                                placeholder="Hi, thanks for messaging us. A teammate will reply shortly."
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            {form.data.rules.map((rule, index) => (
+                                <div key={index} className="grid gap-2 sm:grid-cols-[160px_1fr_auto]">
+                                    <TextInput
+                                        value={rule.keyword}
+                                        placeholder="price"
+                                        onChange={(event) => setRule(index, 'keyword', event.target.value)}
+                                    />
+                                    <TextInput
+                                        value={rule.reply}
+                                        placeholder="Plans start at ₹999."
+                                        onChange={(event) => setRule(index, 'reply', event.target.value)}
+                                    />
+                                    <SecondaryButton
+                                        type="button"
+                                        onClick={() =>
+                                            form.setData(
+                                                'rules',
+                                                form.data.rules.filter((_, i) => i !== index),
+                                            )
+                                        }
+                                    >
+                                        Remove
+                                    </SecondaryButton>
+                                </div>
+                            ))}
+                            <SecondaryButton
+                                type="button"
+                                onClick={() => form.setData('rules', [...form.data.rules, { keyword: '', reply: '' }])}
+                            >
+                                Add keyword
+                            </SecondaryButton>
+                        </div>
+                    </div>
+                </section>
+            ) : null}
+
+            {section === 'catalog' ? (
+            <section className="atlas-panel overflow-hidden rounded-2xl border border-sky-100 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-100 bg-sky-50/70 px-4 py-3 sm:px-5">
+                    <div>
+                        <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-sky-700">
+                            Catalog
+                        </div>
+                        <h3 className="mt-0.5 text-base font-bold text-ink">Product search</h3>
+                    </div>
+                    <span
+                        className={
+                            'rounded-full px-3 py-1.5 text-xs font-bold ' +
+                            (catalogReady ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900')
+                        }
+                    >
+                        {catalogReady ? 'Linked' : 'Not linked'}
+                    </span>
+                </div>
+                <div className="space-y-4 p-4 sm:p-5">
+                    <p className="max-w-2xl text-sm leading-5 text-ink-muted">
+                        Questions stay fixed for this business. Buttons and results are searched from{' '}
+                        <span className="font-semibold text-ink">GET {catalogPath}</span>. Each item can include type or category, destination or group, name, price, and url.
+                    </p>
+                    <div className="grid gap-4 lg:grid-cols-2">
+                        <div>
+                            <InputLabel value="API address" />
+                            <TextInput
+                                type="url"
+                                className="mt-1.5 block w-full"
+                                value={form.data.catalog_base_url}
+                                placeholder="https://yoursite.com/api"
+                                autoComplete="off"
+                                spellCheck={false}
+                                inputMode="url"
+                                onChange={(event) => form.setData('catalog_base_url', event.target.value)}
+                            />
+                            {form.errors.catalog_base_url ? (
+                                <p className="mt-1 text-xs text-rose-600">{form.errors.catalog_base_url}</p>
+                            ) : catalogUrl && !catalogReady ? (
+                                <p className="mt-1 text-xs text-amber-800">
+                                    Use a website address that starts with https://. An email address will not load products.
+                                </p>
+                            ) : (
+                                <p className="mt-1 text-xs text-ink-muted">
+                                    Example: https://yoursite.com/api{catalogPath}
+                                </p>
+                            )}
+                        </div>
+                        <div>
+                            <InputLabel
+                                value={
+                                    'API key' +
+                                    (chatbot.catalog_api_key_set ? ' · saved, leave blank to keep' : '')
+                                }
+                            />
+                            <TextInput
+                                type="password"
+                                className="mt-1.5 block w-full"
+                                value={form.data.catalog_api_key}
+                                autoComplete="new-password"
+                                placeholder={chatbot.catalog_api_key_set ? '••••••••' : 'Optional'}
+                                onChange={(event) => form.setData('catalog_api_key', event.target.value)}
+                            />
+                            <p className="mt-1 text-xs text-ink-muted">
+                                Sent as a bearer token when the catalog is searched.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            ) : null}
+
+            {section === 'website' ? <WebsiteEmbed publicKey={chatbot.public_key} /> : null}
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="max-w-xl text-xs leading-5 text-ink-muted">
+                    The bot stays quiet after a teammate is assigned, and it does not reply to STOP. Each WhatsApp reply uses 1 credit when WhatsApp accepts it. Website replies stay in RankwayAI.
+                </p>
+                <PrimaryButton processing={form.processing}>Save chatbot</PrimaryButton>
             </div>
-            </>
-            )}
-            <p className="text-xs text-ink-muted">
-                The bot stays quiet after a teammate is assigned, and it does not reply to STOP. Each reply uses 1 credit when WhatsApp accepts it.
-            </p>
-            <PrimaryButton processing={form.processing}>Save chatbot</PrimaryButton>
         </form>
     );
 }

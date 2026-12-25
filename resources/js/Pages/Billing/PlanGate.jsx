@@ -28,7 +28,7 @@ export default function PlanGate({
         >
             <Head title={`${moduleLabel} · Upgrade`} />
 
-            <div className="atlas-shell">
+            <div className="app-page">
                 <section className="atlas-panel border border-amber-200 bg-amber-50/80 p-6 sm:p-8">
                     <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-800">
                         Free plan

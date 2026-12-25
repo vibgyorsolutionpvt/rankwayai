@@ -100,15 +100,15 @@ export default function FontPicker({
                 <div className="relative">
                     <ListboxButton
                         className={
-                            'relative flex w-full items-center gap-2 rounded-md border border-line bg-white py-2.5 pl-3 pr-10 text-left text-sm font-semibold text-ink shadow-sm transition ' +
-                            'hover:border-signal/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/30 data-[open]:border-signal ' +
+                            'relative flex h-8 w-full items-center gap-2 rounded-[6px] border border-[#e4e4e7] bg-white py-0 pl-1.5 pr-8 text-left text-[13px] font-medium text-ink shadow-none transition ' +
+                            'hover:border-[#cfcfd4] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#202020]/10 data-[open]:border-[#cfcfd4] ' +
                             'disabled:cursor-not-allowed disabled:opacity-50 ' +
                             buttonClassName
                         }
                         style={{ fontFamily: UI_FONT }}
                     >
                         <span
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-line bg-mist/60 text-base font-semibold text-ink"
+                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-line bg-mist/60 text-sm font-semibold text-ink"
                             style={{ fontFamily: quotedFont(selected?.value) }}
                             aria-hidden
                         >
@@ -189,7 +189,7 @@ export default function FontPicker({
                                             value={opt.value}
                                             className={({ focus, selected: isSelected }) =>
                                                 'relative cursor-pointer select-none px-3 py-2.5 transition ' +
-                                                (focus ? 'bg-signal-soft/70 text-signal-strong' : 'text-ink') +
+                                                (focus ? 'bg-[#f0f1f3] text-ink' : 'text-ink') +
                                                 (isSelected ? ' font-bold' : ' font-medium')
                                             }
                                         >

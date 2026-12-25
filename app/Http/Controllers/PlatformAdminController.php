@@ -569,7 +569,6 @@ class PlatformAdminController extends Controller
 
     public function home(
         Request $request,
-        ModuleAccess $modules,
         UserSimulator $simulator
     ): RedirectResponse {
         if ($simulator->isSimulating($request)) {
@@ -595,7 +594,7 @@ class PlatformAdminController extends Controller
             $workspace ??= $visible->first();
 
             if ($workspace) {
-                $request->session()->put('active_workspace_id', $workspace->id);
+                \App\Support\ActiveWorkspaceStore::remember($request, $workspace->id);
             } else {
                 $request->session()->forget('active_workspace_id');
 
@@ -603,7 +602,7 @@ class PlatformAdminController extends Controller
             }
         }
 
-        return redirect()->route($modules->firstAllowedRoute($user, $workspace));
+        return redirect()->route('dashboard');
     }
 
     /** @return array{users:int,clients:int,workspaces:int,superadmins:int,active_users?:int} */

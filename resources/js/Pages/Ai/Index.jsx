@@ -127,7 +127,7 @@ export default function Index({
         >
             <Head title="AI posts" />
 
-            <div className="atlas-shell space-y-4">
+            <div className="app-page space-y-3">
                 {flash?.success ? (
                     <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
                         {flash.success}
@@ -259,7 +259,6 @@ export default function Index({
                                             setPreviews([]);
                                             setPreviewError('');
                                         }}
-                                        buttonClassName="!py-2"
                                         options={festivalOptions}
                                     />
                                 </div>
@@ -284,7 +283,6 @@ export default function Index({
                                     <SelectMenu
                                         value={form.data.tone}
                                         onChange={(v) => form.setData('tone', v)}
-                                        buttonClassName="!py-2"
                                         options={[
                                             { value: 'mixed', label: 'Hindi + English' },
                                             { value: 'hindi', label: 'Hindi' },
@@ -304,7 +302,6 @@ export default function Index({
                                             setPreviews([]);
                                             setPreviewError('');
                                         }}
-                                        buttonClassName="!py-2"
                                         options={[
                                             { value: '1', label: '1 draft' },
                                             { value: '2', label: '2 drafts' },
@@ -329,7 +326,6 @@ export default function Index({
                                             setPreviews([]);
                                             setPreviewError('');
                                         }}
-                                        buttonClassName="!py-2"
                                         options={[
                                             { value: '50', label: 'Short (~50 words)' },
                                             { value: '80', label: 'Medium (~80 words)' },

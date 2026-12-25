@@ -6,7 +6,7 @@ export default function CompanyLogoField({
     hasCustom = false,
 }) {
     return (
-        <div className="sm:col-span-2 rounded-lg border border-line bg-mist/20 p-3">
+        <div className="sm:col-span-2 rounded-[10px] border border-line bg-mist/40 p-3">
             <div className="text-sm font-semibold text-ink">Company logo</div>
             <p className="mt-0.5 text-xs text-ink-muted">
                 Defaults from Brand Kit / workspace. Upload here to override for this card.
@@ -20,7 +20,7 @@ export default function CompanyLogoField({
                     )}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <label className="inline-flex w-fit cursor-pointer items-center justify-center rounded-lg bg-ink px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-ink/90">
+                    <label className="inline-flex h-8 w-fit cursor-pointer items-center justify-center rounded-[6px] bg-ink px-3 text-[13px] font-medium text-white transition hover:bg-ink/90">
                         {preview ? 'Change logo' : 'Upload logo'}
                         <input
                             type="file"

@@ -21,7 +21,7 @@ function ToolbarButton({ active, disabled, onClick, children, title }) {
             className={
                 'rounded-md px-2 py-1 text-sm font-semibold transition disabled:opacity-40 ' +
                 (active
-                    ? 'bg-signal-soft text-signal-strong'
+                    ? 'bg-[#202020] text-white'
                     : 'text-ink-muted hover:bg-mist hover:text-ink')
             }
         >
@@ -180,7 +180,7 @@ export default function RichTextEditor({
     };
 
     return (
-        <div className="max-w-full overflow-hidden rounded-md border border-line bg-white shadow-sm focus-within:border-signal focus-within:ring-1 focus-within:ring-signal">
+        <div className="max-w-full overflow-hidden rounded-md border border-line bg-white shadow-sm focus-within:border-[#cfcfd4] focus-within:ring-1 focus-within:ring-[#202020]/10">
             <div
                 className="flex flex-wrap items-center gap-0.5 border-b border-line bg-mist/60 px-2 py-1.5"
                 onMouseDown={(e) => e.preventDefault()}

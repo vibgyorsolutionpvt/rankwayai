@@ -6,12 +6,14 @@ import SelectMenu from '@/Components/SelectMenu';
 import TextInput from '@/Components/TextInput';
 import Toggle from '@/Components/Toggle';
 import { confirmAsk } from '@/Components/ConfirmProvider';
-import { router, useForm } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 
 export default function ProvidersPanel({
     categories = {},
     integrations = [],
+    emailDelivery = null,
+    emailProviders = [],
     initialCategory = 'social',
     initialConfigure = null,
 }) {
@@ -35,7 +37,7 @@ export default function ProvidersPanel({
 
     return (
         <div className="space-y-4">
-            <section className="flex flex-wrap gap-1 rounded-md border border-line bg-white p-1">
+            <section className="app-tabs">
                 {categoryIds.map((id) => {
                     const active = activeCategory === id;
                     const count = (grouped[id] || []).filter((i) => i.connected).length;
@@ -47,26 +49,18 @@ export default function ProvidersPanel({
                                 setActiveCategory(id);
                                 setEditing(null);
                             }}
-                            className={
-                                'inline-flex items-center gap-2 rounded px-3 py-2 text-sm font-semibold transition ' +
-                                (active
-                                    ? 'bg-signal text-white'
-                                    : 'text-ink-muted hover:bg-mist hover:text-ink')
-                            }
+                            className={'app-tab inline-flex items-center gap-1.5 ' + (active ? 'app-tab-active' : '')}
                         >
                             {categories[id]}
-                            <span
-                                className={
-                                    'rounded px-1.5 py-0.5 text-[10px] tabular-nums ' +
-                                    (active ? 'bg-white/20' : 'bg-mist')
-                                }
-                            >
-                                {count}
-                            </span>
+                            <span className="text-[11px] tabular-nums text-ink-muted">{count}</span>
                         </button>
                     );
                 })}
             </section>
+
+            {activeCategory === 'messaging' ? (
+                <EmailDeliveryTest delivery={emailDelivery} providers={emailProviders} />
+            ) : null}
 
             <section className="grid gap-3 lg:grid-cols-2">
                 {list.map((item) => (
@@ -81,6 +75,81 @@ export default function ProvidersPanel({
                 ))}
             </section>
         </div>
+    );
+}
+
+function EmailDeliveryTest({ delivery, providers = [] }) {
+    const form = useForm({
+        to: '',
+        provider: delivery?.id && delivery.id !== 'none' ? delivery.id : providers[0]?.id || '',
+    });
+    const result = usePage().props.flash?.email_test;
+    const ready = providers.length > 0;
+
+    const submit = (e) => {
+        e.preventDefault();
+        form.post(route('integrations.email-test'), { preserveScroll: true });
+    };
+
+    return (
+        <form className="atlas-panel space-y-3 p-4" onSubmit={submit}>
+            <div>
+                <div className="font-display text-lg font-bold text-ink">Test email provider</div>
+                <p className="mt-0.5 text-sm text-ink-muted">
+                    {ready
+                        ? 'Pick a connected provider. Automatic tries Brevo, then Resend. Success appears only after delivery is confirmed.'
+                        : 'Connect Brevo, Resend, MailerSend, Sender, SMTP, or Zavu before sending a test.'}
+                </p>
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-[220px]">
+                    <InputLabel value="Provider" />
+                    <div className="mt-1">
+                        <SelectMenu
+                            value={form.data.provider}
+                            onChange={(value) => form.setData('provider', value)}
+                            disabled={!ready}
+                            options={providers.map((provider) => ({
+                                value: provider.id,
+                                label: provider.label,
+                            }))}
+                        />
+                    </div>
+                </div>
+                <div className="min-w-[240px] flex-1">
+                    <InputLabel value="Send test to" />
+                    <TextInput
+                        type="email"
+                        className="mt-1 w-full"
+                        value={form.data.to}
+                        placeholder="you@example.com"
+                        required
+                        disabled={!ready}
+                        onChange={(e) => form.setData('to', e.target.value)}
+                    />
+                </div>
+                <PrimaryButton processing={form.processing} disabled={!ready}>
+                    Send test
+                </PrimaryButton>
+            </div>
+            {form.errors.to ? <p className="text-xs text-rose-600">{form.errors.to}</p> : null}
+            {result?.message ? (
+                <div
+                    className={
+                        'rounded-md border px-3 py-2 text-sm ' +
+                        (result.ok
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                            : 'border-rose-200 bg-rose-50 text-rose-800')
+                    }
+                >
+                    <p className="font-semibold">{result.ok ? 'Delivered' : 'Not delivered'}</p>
+                    <p className="mt-1">{result.message}</p>
+                    {result.response ? (
+                        <pre className="mt-2 whitespace-pre-wrap break-all font-mono text-xs">{result.response}</pre>
+                    ) : null}
+                </div>
+            ) : null}
+        </form>
     );
 }
 

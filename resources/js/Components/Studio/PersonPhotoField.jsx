@@ -5,7 +5,7 @@ export default function PersonPhotoField({
     primary = '#0E9F90',
     initial = 'A',
     label = 'Profile photo',
-    hint = 'Used on Digital & Connect templates. Square face photo works best.',
+    hint = 'Square face photo works best on every layout.',
 }) {
     const letter = (initial || 'A').charAt(0).toUpperCase();
 
@@ -29,7 +29,7 @@ export default function PersonPhotoField({
                 </div>
 
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <label className="inline-flex w-fit cursor-pointer items-center justify-center rounded-lg bg-ink px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-ink/90">
+                    <label className="inline-flex h-8 w-fit cursor-pointer items-center justify-center rounded-[6px] bg-ink px-3 text-[13px] font-medium text-white transition hover:bg-ink/90">
                         {preview ? 'Change photo' : 'Upload photo'}
                         <input
                             type="file"

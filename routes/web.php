@@ -23,6 +23,7 @@ use App\Http\Controllers\PlatformAdminController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicBrochureController;
 use App\Http\Controllers\PublicBusinessCardController;
+use App\Http\Controllers\PublicChatController;
 use App\Http\Controllers\PublicQuotationController;
 use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\SeoController;
@@ -35,6 +36,7 @@ use App\Http\Controllers\WhatsAppController;
 use App\Http\Controllers\WorkspacePageController;
 use App\Http\Controllers\ZavuWebhookController;
 use App\Http\Middleware\EnsureSuperAdmin;
+use App\Http\Middleware\PublicChatCors;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -92,6 +94,37 @@ Route::get('/c/{token}/qr', [PublicBusinessCardController::class, 'qr'])
 Route::post('/c/{token}/track', [PublicBusinessCardController::class, 'track'])
     ->middleware('throttle:60,1')
     ->name('studio.cards.public.track');
+
+Route::get('/chat.js', function () {
+    $path = public_path('chat.js');
+    abort_unless(is_file($path), 404);
+
+    return response()->file($path, [
+        'Content-Type' => 'application/javascript; charset=UTF-8',
+        'Cache-Control' => 'public, max-age=300',
+    ]);
+})->name('chat.script');
+
+Route::middleware(['throttle:60,1', PublicChatCors::class])->group(function () {
+    Route::get('/chat/{key}', [PublicChatController::class, 'show'])
+        ->where('key', '[A-Za-z0-9]{20,64}')
+        ->name('chat.show');
+    Route::get('/chat/{key}/messages', [PublicChatController::class, 'messages'])
+        ->where('key', '[A-Za-z0-9]{20,64}')
+        ->name('chat.messages');
+    Route::post('/chat/{key}/messages', [PublicChatController::class, 'store'])
+        ->where('key', '[A-Za-z0-9]{20,64}')
+        ->name('chat.messages.store');
+    Route::post('/chat/{key}/lead', [PublicChatController::class, 'lead'])
+        ->where('key', '[A-Za-z0-9]{20,64}')
+        ->name('chat.lead.store');
+    Route::options('/chat/{key}', fn () => response('', 204))
+        ->where('key', '[A-Za-z0-9]{20,64}');
+    Route::options('/chat/{key}/messages', fn () => response('', 204))
+        ->where('key', '[A-Za-z0-9]{20,64}');
+    Route::options('/chat/{key}/lead', fn () => response('', 204))
+        ->where('key', '[A-Za-z0-9]{20,64}');
+});
 
 Route::get('/b/{token}', [PublicBrochureController::class, 'show'])
     ->name('studio.brochures.public');
@@ -445,6 +478,9 @@ Route::middleware(['auth', 'verified', 'workspace.setup', 'module'])->group(func
     Route::put('/integrations/{provider}', [IntegrationsController::class, 'update'])->name('integrations.update');
     Route::post('/integrations/{provider}/disconnect', [IntegrationsController::class, 'disconnect'])->name('integrations.disconnect');
     Route::delete('/integrations/{provider}', [IntegrationsController::class, 'destroy'])->name('integrations.destroy');
+    Route::post('/integrations/email-test', [IntegrationsController::class, 'testEmail'])
+        ->middleware('throttle:6,1')
+        ->name('integrations.email-test');
 
     Route::get('/crm', [CrmController::class, 'index'])->name('crm.index');
     Route::post('/crm', [CrmController::class, 'store'])->name('crm.store');

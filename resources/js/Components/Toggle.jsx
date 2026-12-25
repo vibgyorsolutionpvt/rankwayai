@@ -29,7 +29,7 @@ export default function Toggle({
                     'relative shrink-0 rounded-full transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-signal/40 ' +
                     (compact ? 'h-5 w-9' : 'h-6 w-11') +
                     ' ' +
-                    (checked ? 'bg-signal' : 'bg-line')
+                    (checked ? 'bg-[#202020]' : 'bg-line')
                 }
             >
                 <span

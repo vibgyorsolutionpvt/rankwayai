@@ -3,6 +3,7 @@ import DateTimePicker from '@/Components/DateTimePicker';
 import HelpGuide, { HELP } from '@/Components/HelpGuide';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
+import SecondaryButton from '@/Components/SecondaryButton';
 import RichTextEditor from '@/Components/RichTextEditor';
 import SelectMenu from '@/Components/SelectMenu';
 import TextInput from '@/Components/TextInput';
@@ -185,7 +186,7 @@ export default function Index({
             }
         >
             <Head title={email_only ? 'Email Campaigns' : 'Channels'} />
-            <div className="atlas-shell space-y-2.5">
+            <div className="app-page space-y-3">
                 {sendLocked ? (
                     <section className="atlas-panel border border-amber-200 bg-amber-50/80 p-3.5">
                         <div className="font-semibold text-ink">Sending locked on Free</div>
@@ -291,7 +292,7 @@ export default function Index({
 
                 {email_only ? (
                     <nav
-                        className="flex flex-wrap gap-1 rounded-lg border border-line bg-white p-1 shadow-sm"
+                        className="app-tabs rounded-[10px] border border-line bg-white px-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)]"
                         aria-label="Email sections"
                     >
                         {[
@@ -303,17 +304,15 @@ export default function Index({
                                 type="button"
                                 onClick={() => setActiveEmailTab(tab.id)}
                                 className={
-                                    'rounded-md border px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/30 ' +
+                                    '-mb-px border-b-2 px-3 py-2 text-[13px] font-medium transition ' +
                                     (activeEmailTab === tab.id
-                                        ? 'border-signal bg-signal text-white shadow-sm'
-                                        : 'border-line bg-mist/60 text-ink-soft hover:border-signal/40 hover:bg-signal-soft/50 hover:text-signal-strong')
+                                        ? 'border-ink text-ink'
+                                        : 'border-transparent text-ink-muted hover:text-ink')
                                 }
                                 aria-pressed={activeEmailTab === tab.id}
                             >
                                 {tab.label}
-                                <span className="ms-2 rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-ink">
-                                    {tab.count}
-                                </span>
+                                <span className="ms-2 text-xs text-ink-muted">{tab.count}</span>
                             </button>
                         ))}
                     </nav>
@@ -330,7 +329,7 @@ export default function Index({
                     <section className="space-y-4">
                         {email_only ? (
                             <div className="flex flex-wrap items-center justify-between gap-3">
-                                <div className="flex flex-wrap gap-1 rounded-lg border border-line bg-white p-1 shadow-sm">
+                                <div className="app-seg">
                                     {[
                                         { id: 'list', label: `List${templates.length ? ` · ${templates.length}` : ''}` },
                                         { id: 'create', label: editingTemplateId ? 'Edit template' : 'Create template' },
@@ -341,10 +340,8 @@ export default function Index({
                                             aria-pressed={activeEmailTemplateView === tab.id}
                                             onClick={() => setActiveEmailTemplateView(tab.id)}
                                             className={
-                                                'rounded-md border px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/30 ' +
-                                                (activeEmailTemplateView === tab.id
-                                                    ? 'border-signal bg-signal text-white shadow-sm'
-                                                    : 'border-line bg-mist/60 text-ink-soft hover:border-signal/40 hover:bg-signal-soft/50 hover:text-signal-strong')
+                                                'app-seg-btn ' +
+                                                (activeEmailTemplateView === tab.id ? 'app-seg-btn-active' : '')
                                             }
                                         >
                                             {tab.label}
@@ -468,7 +465,6 @@ export default function Index({
                                             <SelectMenu
                                                 value={templateForm.data.channel}
                                                 onChange={(v) => templateForm.setData('channel', v)}
-                                                buttonClassName="!py-2"
                                                 options={channelOptions}
                                             />
                                         </div>
@@ -625,13 +621,12 @@ export default function Index({
                                             </div>
                                         </div>
                                         <div className="flex shrink-0 flex-wrap items-center gap-2">
-                                            <button
+                                            <SecondaryButton
                                                 type="button"
-                                                className="rounded-md border border-signal/20 bg-signal-soft px-3 py-1.5 text-xs font-semibold text-signal-strong"
                                                 onClick={() => applyTemplate(tpl)}
                                             >
                                                 Use in campaign
-                                            </button>
+                                            </SecondaryButton>
                                             <button
                                                 type="button"
                                                 className="rounded-md border border-line px-3 py-1.5 text-xs font-semibold text-ink-muted"
@@ -677,7 +672,7 @@ export default function Index({
                     <div className="space-y-2.5">
                         {email_only ? (
                             <div className="flex flex-wrap items-center justify-between gap-3">
-                                <div className="flex flex-wrap gap-1 rounded-lg border border-line bg-white p-1 shadow-sm">
+                                <div className="app-seg">
                                     {[
                                         { id: 'list', label: `Campaigns${campaigns.length ? ` · ${campaigns.length}` : ''}` },
                                         { id: 'create', label: 'Create campaign' },
@@ -688,10 +683,8 @@ export default function Index({
                                             aria-pressed={activeEmailCampaignView === tab.id}
                                             onClick={() => setActiveEmailCampaignView(tab.id)}
                                             className={
-                                                'rounded-md border px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/30 ' +
-                                                (activeEmailCampaignView === tab.id
-                                                    ? 'border-signal bg-signal text-white shadow-sm'
-                                                    : 'border-line bg-mist/60 text-ink-soft hover:border-signal/40 hover:bg-signal-soft/50 hover:text-signal-strong')
+                                                'app-seg-btn ' +
+                                                (activeEmailCampaignView === tab.id ? 'app-seg-btn-active' : '')
                                             }
                                         >
                                             {tab.label}
@@ -759,7 +752,6 @@ export default function Index({
                                                 );
                                                 if (tpl) applyTemplate(tpl);
                                             }}
-                                            buttonClassName="!py-2"
                                             options={filteredTemplates.map((t) => ({
                                                 value: t.id,
                                                 label: t.name,
@@ -785,7 +777,6 @@ export default function Index({
                                             <SelectMenu
                                                 value={form.data.channel}
                                                 onChange={(v) => form.setData('channel', v)}
-                                                buttonClassName="!py-2"
                                                 options={channelOptions}
                                             />
                                         </div>
@@ -798,7 +789,6 @@ export default function Index({
                                             <SelectMenu
                                                 value={form.data.rcs_provider}
                                                 onChange={(v) => form.setData('rcs_provider', v)}
-                                                buttonClassName="!py-2"
                                                 options={rcs_providers.map((p) => ({
                                                     value: p.id,
                                                     label: p.label,
@@ -819,7 +809,6 @@ export default function Index({
                                                 <SelectMenu
                                                     value={form.data.email_provider}
                                                     onChange={(v) => form.setData('email_provider', v)}
-                                                    buttonClassName="!py-2"
                                                     options={email_providers.map((p) => ({
                                                         value: p.id,
                                                         label: p.label,
@@ -931,6 +920,7 @@ export default function Index({
                                             >
                                                 <input
                                                     type="checkbox"
+                                                    className="rounded border-line text-[var(--check)] focus:ring-[var(--check-ring)]"
                                                     checked={form.data.lead_ids.includes(lead.id)}
                                                     onChange={() => toggleLead(lead.id)}
                                                 />
@@ -969,8 +959,8 @@ export default function Index({
                                                     (locked
                                                         ? 'cursor-not-allowed border-line bg-mist opacity-60'
                                                         : active
-                                                          ? 'border-signal bg-signal-soft/60 shadow-sm'
-                                                          : 'border-line bg-white hover:border-signal/40')
+                                                          ? 'border-[#202020] bg-[#f7f8fa]'
+                                                          : 'border-line bg-white hover:border-[#cfcfd4]')
                                                 }
                                             >
                                                 <div className="text-sm font-semibold text-ink">

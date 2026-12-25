@@ -4,6 +4,7 @@ namespace App\Services\Channels;
 
 use App\Models\Workspace;
 use App\Services\Integrations\WorkspaceIntegrationService;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -251,6 +252,7 @@ class BrevoEmailDeliveryService
                         ? $messageId
                         : $provider.'_'.Str::lower(Str::random(12)),
                     'error' => null,
+                    'response' => $this->responseText($response),
                 ];
             }
 
@@ -271,11 +273,180 @@ class BrevoEmailDeliveryService
                 'ok' => false,
                 'id' => null,
                 'error' => Str::limit($error, 240),
+                'response' => $this->responseText($response),
                 'quota_exhausted' => (bool) $quotaExhausted,
             ];
         } catch (\Throwable $e) {
-            return ['ok' => false, 'id' => null, 'error' => Str::limit($e->getMessage(), 240)];
+            return ['ok' => false, 'id' => null, 'error' => Str::limit($e->getMessage(), 240), 'response' => null];
         }
+    }
+
+    private function responseText(Response $response): string
+    {
+        return Str::limit('HTTP '.$response->status().' '.$response->body(), 500, '');
+    }
+
+    /**
+     * Inbox delivery, not API acceptance. Brevo returns 201 before it actually delivers.
+     *
+     * @return array{state:'delivered'|'failed'|'unconfirmed',detail:string,response:?string}
+     */
+    public function confirmDelivery(Workspace $workspace, string $provider, ?string $messageId, ?string $email = null): array
+    {
+        if (! is_string($messageId) || $messageId === '' || str_starts_with($messageId, $provider.'_')) {
+            return [
+                'state' => 'unconfirmed',
+                'detail' => ucfirst($provider).' did not return a message id, so delivery was not confirmed.',
+                'response' => null,
+            ];
+        }
+
+        return match ($provider) {
+            'brevo' => $this->confirmBrevoDelivery($workspace, $messageId, $email),
+            'resend' => $this->confirmResendDelivery($workspace, $messageId),
+            default => [
+                'state' => 'unconfirmed',
+                'detail' => ucfirst($provider).' accepted the request. Inbox delivery was not confirmed.',
+                'response' => null,
+            ],
+        };
+    }
+
+    /**
+     * @return array{state:'delivered'|'failed'|'unconfirmed',detail:string,response:?string}
+     */
+    private function confirmBrevoDelivery(Workspace $workspace, string $messageId, ?string $email = null): array
+    {
+        $config = $this->integrations->emailProviderConfig($workspace, 'brevo');
+        if (! $config) {
+            return ['state' => 'failed', 'detail' => 'Brevo is not connected for this workspace.', 'response' => null];
+        }
+
+        $last = null;
+        $reason = null;
+        $raw = null;
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $report = Http::withHeaders(['api-key' => $config['api_key']])
+                ->timeout(15)
+                ->acceptJson()
+                ->get('https://api.brevo.com/v3/smtp/statistics/events', array_filter([
+                    'messageId' => $messageId,
+                    'email' => $email,
+                    'days' => 1,
+                    'limit' => 50,
+                    'sort' => 'desc',
+                ], fn ($value) => $value !== null && $value !== ''));
+            $raw = $this->responseText($report);
+
+            if (! $report->successful()) {
+                $message = $report->json('message');
+
+                return [
+                    'state' => 'failed',
+                    'detail' => is_string($message)
+                        ? 'Brevo could not confirm delivery: '.$message
+                        : 'Brevo could not confirm delivery (HTTP '.$report->status().').',
+                    'response' => $raw,
+                ];
+            }
+
+            $events = collect($report->json('events') ?? [])
+                ->filter(fn ($event) => is_array($event))
+                ->values();
+            if ($events->isNotEmpty()) {
+                $latest = $events->first();
+                $last = is_string($latest['event'] ?? null) ? $latest['event'] : null;
+                $reason = is_string($latest['reason'] ?? null) ? $latest['reason'] : null;
+                $names = $events
+                    ->pluck('event')
+                    ->filter(fn ($name) => is_string($name) && $name !== '')
+                    ->all();
+                $state = $this->brevoEventState($names);
+                if ($state === 'delivered') {
+                    return ['state' => 'delivered', 'detail' => 'Brevo delivered the email.', 'response' => $raw];
+                }
+                if ($state === 'failed') {
+                    return [
+                        'state' => 'failed',
+                        'detail' => 'Brevo did not deliver the email. Status: '.($last ?: 'unknown').($reason ? '. '.$reason : '.'),
+                        'response' => $raw,
+                    ];
+                }
+            }
+
+            if ($attempt < 4) {
+                usleep(1_500_000);
+            }
+        }
+
+        return [
+            'state' => 'unconfirmed',
+            'detail' => $last
+                ? 'Brevo accepted the request but did not deliver the email. Last status: '.$last.'.'
+                : 'Brevo accepted the send request but returned no delivery events. Check that the sender email is verified in Brevo.',
+            'response' => $raw,
+        ];
+    }
+
+    /**
+     * @param  list<string>  $events
+     */
+    private function brevoEventState(array $events): string
+    {
+        foreach (array_reverse($events) as $event) {
+            if ($event === 'delivered') {
+                return 'delivered';
+            }
+            if (in_array($event, ['hardBounces', 'softBounces', 'blocked', 'error', 'invalid', 'spam'], true)) {
+                return 'failed';
+            }
+        }
+
+        return 'pending';
+    }
+
+    /**
+     * @return array{state:'delivered'|'failed'|'unconfirmed',detail:string}
+     */
+    private function confirmResendDelivery(Workspace $workspace, string $messageId): array
+    {
+        $config = $this->integrations->emailProviderConfig($workspace, 'resend');
+        if (! $config) {
+            return ['state' => 'failed', 'detail' => 'Resend is not connected for this workspace.', 'response' => null];
+        }
+
+        $last = 'sent';
+        $raw = null;
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $response = Http::withToken($config['api_key'])
+                ->timeout(15)
+                ->acceptJson()
+                ->get('https://api.resend.com/emails/'.$messageId);
+            $raw = $this->responseText($response);
+            $event = $response->json('last_event');
+            if (is_string($event) && $event !== '') {
+                $last = $event;
+            }
+            if ($last === 'delivered') {
+                return ['state' => 'delivered', 'detail' => 'Resend delivered the email.', 'response' => $raw];
+            }
+            if (in_array($last, ['bounced', 'complained', 'failed', 'suppressed'], true)) {
+                return [
+                    'state' => 'failed',
+                    'detail' => 'Resend did not deliver the email. Status: '.$last.'.',
+                    'response' => $raw,
+                ];
+            }
+            if ($attempt < 4) {
+                usleep(1_500_000);
+            }
+        }
+
+        return [
+            'state' => 'unconfirmed',
+            'detail' => 'Resend accepted the request but did not deliver the email. Last status: '.$last.'.',
+            'response' => $raw,
+        ];
     }
 
     private function plainText(string $html): string

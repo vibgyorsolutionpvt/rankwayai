@@ -8,15 +8,13 @@ export default function Edit({ mustVerifyEmail, status }) {
     return (
         <AuthenticatedLayout
             header={
-                <h2 className="text-xl font-semibold leading-tight text-gray-800">
-                    Profile
-                </h2>
+                <h2 className="text-[15px] font-semibold text-ink">Profile</h2>
             }
         >
             <Head title="Profile" />
 
-            <div className="atlas-shell space-y-6">
-                    <div className="bg-white p-4 shadow sm:rounded-lg sm:p-8">
+            <div className="app-page space-y-3">
+                    <div className="atlas-panel p-4">
                         <UpdateProfileInformationForm
                             mustVerifyEmail={mustVerifyEmail}
                             status={status}
@@ -24,11 +22,11 @@ export default function Edit({ mustVerifyEmail, status }) {
                         />
                     </div>
 
-                    <div className="bg-white p-4 shadow sm:rounded-lg sm:p-8">
+                    <div className="atlas-panel p-4">
                         <UpdatePasswordForm className="max-w-xl" />
                     </div>
 
-                    <div className="bg-white p-4 shadow sm:rounded-lg sm:p-8">
+                    <div className="atlas-panel p-4">
                         <DeleteUserForm className="max-w-xl" />
                     </div>
                 </div>
