@@ -1,5 +1,5 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import BusinessCardPreview from '@/Components/Studio/BusinessCardPreview';
+import { LiveCardPreview } from '@/Components/Studio/BusinessCardPreview';
 import PersonPhotoField from '@/Components/Studio/PersonPhotoField';
 import CompanyLogoField from '@/Components/Studio/CompanyLogoField';
 import TemplatePicker from '@/Components/Studio/TemplatePicker';
@@ -320,7 +320,7 @@ export default function Edit({ workspace, card, templates = [], brandKits = [] }
             }
         >
             <Head title={card.title} />
-            <div className="atlas-shell grid items-start gap-4 lg:grid-cols-[1.05fr_0.95fr]">
+            <div className="app-page grid items-start gap-3 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
                 <form
                     className="atlas-panel space-y-3 p-4"
                     onSubmit={(e) => {
@@ -398,7 +398,7 @@ export default function Edit({ workspace, card, templates = [], brandKits = [] }
                                 onChange={(e) => form.setData('person_title', e.target.value)}
                             />
                         </div>
-                        <div>
+                        <div className="sm:col-span-2">
                             <InputLabel value="Company" />
                             <TextInput
                                 className="mt-1 w-full"
@@ -409,10 +409,10 @@ export default function Edit({ workspace, card, templates = [], brandKits = [] }
                         <div className="sm:col-span-2">
                             <InputLabel value="Description" />
                             <p className="mt-0.5 text-xs text-ink-muted">
-                                Left-aligned on the card. Enter for new line.
+                                Shown on the card. Press Enter for a new line.
                             </p>
                             <textarea
-                                className="mt-1 w-full rounded-lg border-line text-sm leading-relaxed shadow-sm focus:border-signal focus:ring-signal"
+                                className="mt-1 w-full rounded-[6px] border-[#e4e4e7] bg-white px-2.5 py-2 text-[13px] leading-relaxed text-ink shadow-none placeholder:text-ink-muted/70 focus:border-[#cfcfd4] focus:ring-2 focus:ring-[#202020]/10"
                                 rows={4}
                                 placeholder="Short bio shown on the card"
                                 value={form.data.tagline}
@@ -455,7 +455,7 @@ export default function Edit({ workspace, card, templates = [], brandKits = [] }
                         <div className="sm:col-span-2">
                             <InputLabel value="Address" />
                             <p className="mt-0.5 text-xs text-ink-muted">
-                                Connect pe Direction icon — click par Google Maps open hota hai.
+                                Used for the Direction button on the Connect layout.
                             </p>
                             <TextInput
                                 className="mt-1 w-full"
@@ -543,7 +543,7 @@ export default function Edit({ workspace, card, templates = [], brandKits = [] }
                             }}
                         />
                         {needsPhoto ? (
-                            <div className="sm:col-span-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-3">
+                            <div className="sm:col-span-2 rounded-[10px] border border-line bg-mist/40 p-3">
                                 <PersonPhotoField
                                     preview={photoPreview}
                                     initial={form.data.person_name || form.data.company_name || 'A'}
@@ -607,7 +607,7 @@ export default function Edit({ workspace, card, templates = [], brandKits = [] }
                                 <input
                                     type="file"
                                     accept="image/*"
-                                    className="mt-1.5 block w-full text-sm"
+                                    className="mt-1.5 block w-full text-xs text-ink-muted file:mr-3 file:h-8 file:rounded-[6px] file:border-0 file:bg-[#202020] file:px-2.5 file:text-[12px] file:font-medium file:text-white"
                                     onChange={(e) => {
                                         const file = e.target.files?.[0] || null;
                                         form.setData('cover_image', file);
@@ -624,20 +624,23 @@ export default function Edit({ workspace, card, templates = [], brandKits = [] }
                     <PrimaryButton processing={form.processing}>Save card</PrimaryButton>
                 </form>
 
-                <div className="sticky top-[5.25rem] space-y-3 self-start">
-                    <div className="atlas-panel p-4">
-                        <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                            Preview
+                <div className="min-w-0 sticky top-[5.25rem] space-y-3 self-start">
+                    <div className="atlas-panel min-w-0 p-4">
+                        <div className="mb-3 flex items-center justify-between gap-3">
+                            <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                                Live preview
+                            </div>
+                            <span className="rounded-md bg-mist px-2 py-0.5 text-[11px] font-semibold text-ink">
+                                {templates.find((t) => t.value === form.data.template_key)?.label || 'Classic'}
+                            </span>
                         </div>
-                        <div className="flex justify-center">
-                            <BusinessCardPreview card={live} size="lg" />
-                        </div>
+                        <LiveCardPreview card={live} />
                     </div>
 
                     <button
                         type="button"
                         onClick={() => setShareOpen(true)}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-100"
+                        className="flex w-full items-center justify-center gap-2 rounded-[10px] border border-line bg-white px-4 py-2.5 text-[13px] font-semibold text-ink transition hover:bg-mist"
                     >
                         <svg
                             viewBox="0 0 24 24"

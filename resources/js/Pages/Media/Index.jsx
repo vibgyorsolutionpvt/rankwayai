@@ -626,7 +626,7 @@ export default function Index({
     const tabClass = (active) =>
         'border-b-2 px-4 py-2.5 text-sm font-semibold transition ' +
         (active
-            ? 'border-signal text-signal-strong'
+            ? 'border-ink text-ink'
             : 'border-transparent text-ink-muted hover:text-ink');
 
     return (
@@ -656,7 +656,7 @@ export default function Index({
                 onChange={(e) => takeFiles(e.target.files)}
             />
 
-            <div className="atlas-shell">
+            <div className="app-page">
                 <div className="atlas-panel overflow-hidden">
                     {/* WP-style tabs */}
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-2 sm:px-3">
@@ -705,7 +705,7 @@ export default function Index({
                                 className={
                                     'rounded-lg border-2 border-dashed px-4 py-6 transition sm:px-6 ' +
                                     (dragging
-                                        ? 'border-signal bg-signal-soft/40'
+                                        ? 'border-[#202020] bg-[#f7f8fa]'
                                         : 'border-line bg-mist/30')
                                 }
                             >
@@ -982,7 +982,6 @@ export default function Index({
 
                                     <SelectMenu
                                         className="w-40"
-                                        buttonClassName="!py-1.5 !text-sm"
                                         value={typeFilter}
                                         onChange={setTypeFilter}
                                         options={[
@@ -1004,7 +1003,7 @@ export default function Index({
                                             value={search}
                                             onChange={(e) => setSearch(e.target.value)}
                                             placeholder="Search…"
-                                            className="w-full !py-1.5 text-sm"
+                                            className="w-full"
                                         />
                                         <SecondaryButton type="submit" className="!py-1.5 shrink-0">
                                             Search
@@ -1087,8 +1086,8 @@ export default function Index({
                                                             className={
                                                                 'group relative flex w-full flex-col overflow-hidden rounded-lg border-2 bg-white text-left shadow-sm transition ' +
                                                                 (active
-                                                                    ? 'border-signal ring-2 ring-signal/25'
-                                                                    : 'border-line hover:border-signal/35')
+                                                                    ? 'border-[#202020] ring-2 ring-[#202020]/20'
+                                                                    : 'border-line hover:border-[#cfcfd4]')
                                                             }
                                                             title={asset.original_name}
                                                         >
@@ -1113,7 +1112,7 @@ export default function Index({
                                                                     </span>
                                                                 ) : null}
                                                                 {active ? (
-                                                                    <span className="absolute left-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-sm bg-signal text-white shadow-sm">
+                                                                    <span className="absolute left-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-sm bg-[#202020] text-white">
                                                                         <svg
                                                                             width="12"
                                                                             height="12"

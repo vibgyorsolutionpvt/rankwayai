@@ -107,7 +107,7 @@ export default function Edit({ workspace, quotation, leads = [] }) {
             }
         >
             <Head title={quotation.title} />
-            <div className="atlas-shell grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+            <div className="app-page grid gap-3 lg:grid-cols-[1.2fr_0.8fr]">
                 <form
                     className="atlas-panel space-y-4 p-4"
                     onSubmit={(e) => {

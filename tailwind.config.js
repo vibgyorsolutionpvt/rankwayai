@@ -14,20 +14,20 @@ export default {
         extend: {
             colors: {
                 ink: {
-                    DEFAULT: '#0B1220',
-                    soft: '#1A2332',
-                    muted: '#5B667A',
+                    DEFAULT: '#1F2430',
+                    soft: '#3B4252',
+                    muted: '#6B7280',
                 },
                 mist: {
-                    DEFAULT: '#F3F5F8',
-                    deep: '#E6EAF0',
+                    DEFAULT: '#F7F8FA',
+                    deep: '#EEF0F3',
                 },
                 signal: {
                     DEFAULT: '#2563EB',
-                    soft: '#DBEAFE',
+                    soft: '#E8F0FE',
                     strong: '#1D4ED8',
                 },
-                line: '#D5DCE6',
+                line: '#E4E7EC',
                 danger: {
                     DEFAULT: '#C0392B',
                     soft: '#FDECEA',
@@ -36,6 +36,7 @@ export default {
             fontFamily: {
                 sans: ['"Plus Jakarta Sans"', ...defaultTheme.fontFamily.sans],
                 display: ['Outfit', ...defaultTheme.fontFamily.sans],
+                brand: ['Fraunces', ...defaultTheme.fontFamily.serif],
             },
             boxShadow: {
                 panel: '0 18px 50px rgba(11, 18, 32, 0.08)',

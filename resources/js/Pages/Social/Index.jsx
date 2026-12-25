@@ -591,7 +591,7 @@ function EngagementDetailModal({ post, onClose, onSync, syncingPlatform }) {
                             return (
                                 <div
                                     key={row.platform}
-                                    className="rounded-xl border border-line bg-gradient-to-br from-white to-mist/40 p-3 shadow-sm"
+                                    className="rounded-md border border-line bg-white p-3"
                                 >
                                     <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                                         <div className="flex flex-wrap items-center gap-2">
@@ -1430,8 +1430,8 @@ export default function Index({
                                             className={
                                                 'flex w-full items-start justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm transition ' +
                                                 (selected
-                                                    ? 'border-signal bg-signal-soft/60'
-                                                    : 'border-line bg-white hover:border-signal/40')
+                                                    ? 'border-[#202020] bg-[#f7f8fa]'
+                                                    : 'border-line bg-white hover:border-[#cfcfd4]')
                                             }
                                         >
                                             <span>
@@ -1475,7 +1475,7 @@ export default function Index({
                 </div>
             ) : null}
 
-            <div className="atlas-shell space-y-4">
+            <div className="app-page space-y-3">
                 {Object.keys(postForm.errors).length > 0 && view === 'compose' ? (
                     <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
                         <div className="font-semibold">Couldn’t save post</div>
@@ -1487,7 +1487,7 @@ export default function Index({
                     </div>
                 ) : null}
 
-                <div className="flex flex-wrap gap-1 rounded-md border border-line bg-white p-1">
+                <div className="app-tabs rounded-[10px] border border-line bg-white px-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
                     {navItems.map((item) => {
                         const active = view === item.id;
                         return (
@@ -1498,10 +1498,10 @@ export default function Index({
                                     item.id === 'compose' ? beginCompose() : visitView(item.id)
                                 }
                                 className={
-                                    'inline-flex items-center gap-2 rounded px-3 py-2 text-sm font-semibold transition ' +
+                                    'inline-flex items-center gap-2 border-b-2 px-3 py-2 text-[13px] font-medium transition ' +
                                     (active
-                                        ? 'bg-signal text-white'
-                                        : 'text-ink-muted hover:bg-mist hover:text-ink')
+                                        ? 'border-ink text-ink'
+                                        : 'border-transparent text-ink-muted hover:text-ink')
                                 }
                             >
                                 {item.label}
@@ -1509,7 +1509,7 @@ export default function Index({
                                     <span
                                         className={
                                             'rounded px-1.5 py-0.5 text-[10px] tabular-nums ' +
-                                            (active ? 'bg-white/20 text-white' : 'bg-mist text-ink-muted')
+                                            (active ? 'bg-[#202020] text-white' : 'bg-mist text-ink-muted')
                                         }
                                     >
                                         {item.hint}
@@ -1565,8 +1565,8 @@ export default function Index({
                                             className={
                                                 'rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ' +
                                                 (active
-                                                    ? 'border-signal bg-signal-soft/70 text-ink'
-                                                    : 'border-line bg-white text-ink-muted hover:border-signal/40')
+                                                    ? 'border-[#202020] bg-[#202020] text-white'
+                                                    : 'border-line bg-white text-ink-muted hover:border-[#cfcfd4]')
                                             }
                                         >
                                             {tab.label}
@@ -1623,13 +1623,13 @@ export default function Index({
                                     onClick={() => setShowAdvancedFilters((open) => !open)}
                                     className={
                                         advancedFilterCount > 0
-                                            ? 'border-signal/40 bg-signal-soft/50'
+                                            ? 'border-[#202020] bg-[#f0f1f3]'
                                             : ''
                                     }
                                 >
                                     Filters
                                     {advancedFilterCount > 0 ? (
-                                        <span className="rounded-full bg-signal px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                        <span className="rounded-full bg-[#202020] px-1.5 py-0.5 text-[10px] font-bold text-white">
                                             {advancedFilterCount}
                                         </span>
                                     ) : null}
@@ -1670,8 +1670,8 @@ export default function Index({
                                                         className={
                                                             'rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ' +
                                                             (active
-                                                                ? 'border-signal bg-signal-soft/70 text-ink'
-                                                                : 'border-line bg-white text-ink-muted hover:border-signal/40')
+                                                                ? 'border-[#202020] bg-[#202020] text-white'
+                                                                : 'border-line bg-white text-ink-muted hover:border-[#cfcfd4]')
                                                         }
                                                     >
                                                         {preset.label}
@@ -2125,7 +2125,7 @@ export default function Index({
                                                     className={
                                                         'rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ' +
                                                         (active
-                                                            ? 'border-signal bg-signal text-white'
+                                                            ? 'border-[#202020] bg-[#202020] text-white'
                                                             : 'border-line bg-white text-ink hover:border-signal/40')
                                                     }
                                                 >
@@ -2240,7 +2240,7 @@ export default function Index({
                                                 className={
                                                     'inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-xs font-bold tabular-nums ' +
                                                     (isToday
-                                                        ? 'bg-signal text-white'
+                                                        ? 'bg-[#202020] text-white'
                                                         : day.inMonth
                                                           ? 'bg-mist text-ink'
                                                           : 'bg-transparent text-ink-muted')
@@ -2529,7 +2529,7 @@ export default function Index({
                                                         Boolean(account.last_error)) ? (
                                                         <a
                                                             href={`/social/oauth/${encodeURIComponent(account.platform)}/start?account_type=${encodeURIComponent(account.account_type || 'page')}&account_name=${encodeURIComponent(account.account_name || '')}`}
-                                                            className="inline-flex items-center gap-1.5 rounded-md border border-signal bg-signal px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-signal/90"
+                                                            className="inline-flex h-7 items-center gap-1.5 rounded-[6px] bg-[#202020] px-2.5 text-[12px] font-medium text-white hover:bg-black"
                                                         >
                                                             <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
                                                                 <path fillRule="evenodd" d="M15.312 11.424a5.5 5.5 0 01-9.201 2.466l-.312-.311h2.433a.75.75 0 000-1.5H3.75a.75.75 0 00-.75.75v4.482a.75.75 0 001.5 0v-2.227l.385.385a7 7 0 0011.83-3.218.75.75 0 00-1.403-.427zM4.688 8.576a5.5 5.5 0 019.201-2.466l.312.311H11.77a.75.75 0 000 1.5h4.482a.75.75 0 00.75-.75V2.689a.75.75 0 00-1.5 0v2.227l-.385-.385a7 7 0 00-11.83 3.218.75.75 0 001.403.427z" clipRule="evenodd" />
@@ -3103,8 +3103,8 @@ export default function Index({
                                                 className={
                                                     'rounded-md border px-3 py-2.5 text-left transition ' +
                                                     (active
-                                                        ? 'border-signal bg-signal-soft/60 shadow-sm'
-                                                        : 'border-line bg-white hover:border-signal/40')
+                                                        ? 'border-[#202020] bg-[#f7f8fa]'
+                                                        : 'border-line bg-white hover:border-[#cfcfd4]')
                                                 }
                                             >
                                                 <div className="text-sm font-semibold text-ink">
@@ -3177,7 +3177,7 @@ export default function Index({
                                         onChange={(e) =>
                                             postForm.setData('publish_to_story', e.target.checked)
                                         }
-                                        className="mt-0.5 h-4 w-4 rounded border-line text-signal focus:ring-signal"
+                                        className="mt-0.5 h-4 w-4 rounded border-line text-[var(--check)] focus:ring-[var(--check-ring)]"
                                     />
                                     <div>
                                         <div className="flex items-center gap-2">

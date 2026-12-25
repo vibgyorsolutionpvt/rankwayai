@@ -52,7 +52,7 @@ function ChipRow({ items, value, onChange }) {
                         className={
                             'rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ' +
                             (active
-                                ? 'border-signal bg-signal text-white shadow-sm'
+                                ? 'border-[#202020] bg-[#202020] text-white'
                                 : 'border-line bg-white text-ink-muted hover:border-signal/50 hover:text-ink')
                         }
                     >
@@ -163,7 +163,7 @@ function Pagination({ links = [] }) {
                     className={
                         'rounded-md px-2.5 py-1 text-xs font-semibold transition ' +
                         (link.active
-                            ? 'bg-signal text-white'
+                            ? 'bg-[#202020] text-white'
                             : link.url
                               ? 'bg-mist text-ink hover:bg-signal-soft'
                               : 'cursor-not-allowed bg-mist/50 text-ink-muted')

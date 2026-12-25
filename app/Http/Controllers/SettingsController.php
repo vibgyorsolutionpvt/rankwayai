@@ -9,6 +9,7 @@ use App\Models\Workspace;
 use App\Services\Access\ModuleAccess;
 use App\Services\Audit\TeamActivityService;
 use App\Services\Billing\BillingService;
+use App\Services\Channels\ChannelCampaignService;
 use App\Services\Integrations\IntegrationCatalog;
 use App\Services\Integrations\WorkspaceIntegrationService;
 use App\Services\Workspaces\AgencyTeamService;
@@ -33,6 +34,7 @@ class SettingsController extends Controller
         ModuleAccess $modules,
         TeamActivityService $teamActivity,
         AgencyTeamService $agencyTeam,
+        ChannelCampaignService $channels,
     ): Response|RedirectResponse {
         $tab = $request->string('tab')->toString();
         if ($tab === 'business') {
@@ -100,7 +102,7 @@ class SettingsController extends Controller
         $agencyTeamData = null;
         $crmLeadCustomFields = [];
         if ($active) {
-            $request->session()->put('active_workspace_id', $active['id']);
+            \App\Support\ActiveWorkspaceStore::remember($request, $active['id']);
             $activeModel = Workspace::query()->findOrFail($active['id']);
             $crmLeadCustomFields = $activeModel->crm_lead_custom_fields ?? [];
             $canViewTeamHistory = $request->user()->can('manageMembers', $activeModel);
@@ -193,6 +195,8 @@ class SettingsController extends Controller
             'workspace' => ['id' => $workspace->id, 'name' => $workspace->name],
             'categories' => IntegrationCatalog::categories(),
             'integrations' => $integrations->dashboard($workspace),
+            'email_delivery' => $channels->emailDefault($workspace),
+            'email_providers' => $channels->emailDeliveryProviders($workspace),
             'workspaces' => $workspaces,
             'activeWorkspace' => $active,
             'crmLeadCustomFields' => $crmLeadCustomFields,

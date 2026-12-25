@@ -31,6 +31,8 @@ export default function Index({
     workspace,
     categories = {},
     integrations = [],
+    email_delivery = null,
+    email_providers = [],
     workspaces = [],
     activeWorkspace,
     members = [],
@@ -74,17 +76,17 @@ export default function Index({
         >
             <Head title="Settings" />
 
-            <div className="atlas-shell space-y-4">
-                <section className="inline-flex flex-wrap gap-0.5 rounded-lg border border-line bg-mist/80 p-1">
+            <div className="app-page space-y-3">
+                <section className="app-tabs rounded-[10px] border border-line bg-white px-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
                     {TABS.map((t) => (
                         <button
                             key={t.id}
                             type="button"
                             onClick={() => visitTab(t.id)}
-                            className={`rounded-md px-3.5 py-1.5 text-sm font-semibold transition ${
+                            className={`-mb-px border-b-2 px-3 py-2.5 text-[13px] font-medium transition ${
                                 tab === t.id
-                                    ? 'bg-white text-ink shadow-sm'
-                                    : 'text-ink-muted hover:text-ink'
+                                    ? 'border-ink text-ink'
+                                    : 'border-transparent text-ink-muted hover:text-ink'
                             }`}
                         >
                             {t.label}
@@ -92,26 +94,28 @@ export default function Index({
                     ))}
                 </section>
 
+                <div className="app-card p-4">
                 {tab === 'providers' ? (
                     <div className="space-y-3">
-                        <div className="atlas-panel p-4">
-                            <div className="flex items-center gap-1.5">
-                                <div className="font-display text-lg font-bold text-ink">
-                                    Connect your providers
+                        <div className="flex items-start gap-1.5">
+                            <div>
+                                <div className="flex items-center gap-1.5">
+                                    <div className="text-sm font-semibold text-ink">
+                                        Connect your providers
+                                    </div>
+                                    <HelpGuide help={HELP.integrations} />
                                 </div>
-                                <HelpGuide help={HELP.integrations} />
+                                <p className="mt-1 max-w-3xl text-sm text-ink-muted">
+                                    API keys stay in this workspace. Tap the help icon on a provider
+                                    to see where the key comes from.
+                                </p>
                             </div>
-                            <p className="mt-1 text-sm text-ink-muted">
-                                API keys for this workspace only — Social, WhatsApp/Email, RCS, and
-                                Google SEO. Each workspace keeps its own keys. Tap ⓘ on each card
-                                for where to get Client ID / secret / API key. Secrets stay
-                                encrypted. Team members use the same keys the owner configured —
-                                they do not set up a separate account.
-                            </p>
                         </div>
                         <ProvidersPanel
                             categories={categories}
                             integrations={integrations}
+                            emailDelivery={email_delivery}
+                            emailProviders={email_providers}
                             initialCategory={provider_category}
                             initialConfigure={configure_provider}
                         />
@@ -236,6 +240,7 @@ export default function Index({
                         </div>
                     </section>
                 ) : null}
+                </div>
             </div>
         </AuthenticatedLayout>
     );

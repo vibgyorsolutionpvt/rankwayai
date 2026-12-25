@@ -566,4 +566,113 @@ class WorkspaceIntegrationsTest extends TestCase
         $this->assertStringContainsString('sending limit reached', $campaign->failure_reason);
         Http::assertSentCount(1);
     }
+
+    public function test_default_email_provider_can_send_a_manual_test(): void
+    {
+        [$user, $workspace] = $this->memberWithWorkspace();
+        app(WorkspaceIntegrationService::class)->upsert($workspace, 'brevo', [
+            'api_key' => 'brevo-test-key',
+            'sender_email' => 'hello@brand.test',
+            'sender_name' => 'Brand',
+        ]);
+        Http::fake([
+            'api.brevo.com/v3/smtp/email' => Http::response(['messageId' => '<test-message-id>'], 201),
+            'api.brevo.com/v3/smtp/statistics/events*' => Http::response([
+                'events' => [
+                    ['event' => 'delivered', 'messageId' => '<test-message-id>'],
+                ],
+            ]),
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->get(route('settings.index', ['tab' => 'providers']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('email_delivery.id', 'auto')
+                ->where('email_delivery.ready', true)
+                ->where('email_providers.0.id', 'auto')
+                ->where('email_providers.1.id', 'brevo'));
+
+        $this->actingAs($user)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->post(route('integrations.email-test'), ['to' => 'owner@brand.test'])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://api.brevo.com/v3/smtp/email'
+            && $request['to'][0]['email'] === 'owner@brand.test'
+            && $request['subject'] === 'Test email from '.$workspace->name);
+    }
+
+    public function test_email_provider_test_does_not_report_success_when_brevo_blocks_delivery(): void
+    {
+        [$user, $workspace] = $this->memberWithWorkspace();
+        app(WorkspaceIntegrationService::class)->upsert($workspace, 'brevo', [
+            'api_key' => 'brevo-test-key',
+            'sender_email' => 'hello@brand.test',
+            'sender_name' => 'Brand',
+        ]);
+        Http::fake([
+            'api.brevo.com/v3/smtp/email' => Http::response(['messageId' => '<blocked-id>'], 201),
+            'api.brevo.com/v3/smtp/statistics/events*' => Http::response([
+                'events' => [
+                    ['event' => 'blocked', 'reason' => 'Sender not valid', 'messageId' => '<blocked-id>'],
+                ],
+            ]),
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->post(route('integrations.email-test'), ['to' => 'owner@brand.test'])
+            ->assertRedirect()
+            ->assertSessionHas('error')
+            ->assertSessionHas('email_test', function ($payload) {
+                return is_array($payload)
+                    && ($payload['ok'] ?? true) === false
+                    && str_contains((string) ($payload['message'] ?? ''), 'did not deliver');
+            });
+    }
+
+    public function test_email_test_can_target_resend_without_using_brevo(): void
+    {
+        [$user, $workspace] = $this->memberWithWorkspace();
+        app(WorkspaceIntegrationService::class)->upsert($workspace, 'brevo', [
+            'api_key' => 'brevo-test-key',
+            'sender_email' => 'hello@brand.test',
+            'sender_name' => 'Brand',
+        ]);
+        app(WorkspaceIntegrationService::class)->upsert($workspace, 'resend', [
+            'api_key' => 're_test_key',
+            'sender_email' => 'hello@brand.test',
+            'sender_name' => 'Brand',
+        ]);
+        Http::fake([
+            'api.resend.com/emails' => Http::response(['id' => 're_msg_1'], 200),
+            'api.resend.com/emails/*' => Http::response(['last_event' => 'delivered'], 200),
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->post(route('integrations.email-test'), [
+                'to' => 'owner@brand.test',
+                'provider' => 'resend',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://api.resend.com/emails');
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'api.brevo.com'));
+    }
+
+    public function test_email_provider_test_requires_a_connected_provider(): void
+    {
+        [$user, $workspace] = $this->memberWithWorkspace();
+
+        $this->actingAs($user)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->post(route('integrations.email-test'), ['to' => 'owner@brand.test'])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+    }
 }

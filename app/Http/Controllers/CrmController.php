@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\WorkspaceRole;
 use App\Http\Controllers\Concerns\ResolvesWorkspace;
 use App\Models\CrmLead;
 use App\Models\CrmLeadAttachment;
+use App\Models\User;
 use App\Models\WhatsappConversation;
 use App\Models\Workspace;
 use App\Services\Crm\LeadScoringService;
@@ -12,7 +14,9 @@ use App\Services\WhatsApp\WhatsAppConversationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -36,12 +40,17 @@ class CrmController extends Controller
             ->mapWithKeys(fn ($stage) => [
                 $stage => $leads->where('stage', $stage)->values(),
             ]);
+        $cards = $this->leadCards($workspace, $leads, $request->user());
 
         return Inertia::render('Crm/Index', [
             'workspace' => ['id' => $workspace->id, 'name' => $workspace->name],
+            'canAssign' => $this->canAssignLead($request->user(), $workspace),
+            'members' => $this->memberOptions($workspace),
             'customFieldDefinitions' => $workspace->crm_lead_custom_fields ?? [],
-            'leads' => $leads->map(fn (CrmLead $lead) => $lead->toClientArray()),
-            'byStage' => $byStage->map(fn ($group) => $group->map(fn (CrmLead $lead) => $lead->toClientArray())),
+            'leads' => $cards,
+            'byStage' => $byStage->map(fn ($group) => $group->map(
+                fn (CrmLead $lead) => $cards->firstWhere('id', $lead->id)
+            )->filter()->values()),
             'counts' => [
                 'total' => $leads->count(),
                 'pipeline_value' => $leads->whereIn('stage', ['new', 'contacted', 'qualified'])->sum('value_cents'),
@@ -67,12 +76,7 @@ class CrmController extends Controller
             ->get()
             ->map(fn ($a) => $a->toClientArray());
 
-        $conversations = WhatsappConversation::query()
-            ->where('workspace_id', $workspace->id)
-            ->where('crm_lead_id', $lead->id)
-            ->orderByDesc('last_message_at')
-            ->limit(20)
-            ->get()
+        $conversations = $this->whatsappChats($workspace, $lead)
             ->map(fn (WhatsappConversation $c) => $c->toClientArray());
 
         $attachments = $lead->attachments()
@@ -83,6 +87,9 @@ class CrmController extends Controller
 
         return Inertia::render('Crm/Show', [
             'workspace' => ['id' => $workspace->id, 'name' => $workspace->name],
+            'canEdit' => $lead->canBeEditedBy($request->user(), $workspace),
+            'canAssign' => $this->canAssignLead($request->user(), $workspace),
+            'members' => $this->memberOptions($workspace),
             'lead' => $lead->toClientArray(),
             'activities' => $activities,
             'conversations' => $conversations,
@@ -101,6 +108,10 @@ class CrmController extends Controller
             'email' => ['nullable', 'email', 'max:160'],
             'phone' => ['nullable', 'string', 'max:32'],
             'company' => ['nullable', 'string', 'max:120'],
+            'looking_for' => ['nullable', 'string', 'max:120'],
+            'requirement' => ['nullable', 'string', 'max:2000'],
+            'timeline' => ['nullable', 'string', 'max:120'],
+            'budget' => ['nullable', 'string', 'max:120'],
             'stage' => ['nullable', 'in:new,contacted,qualified,won,lost'],
             'source' => ['nullable', 'string', 'max:60'],
             'value_cents' => ['nullable', 'integer', 'min:0', 'max:100000000'],
@@ -116,11 +127,16 @@ class CrmController extends Controller
             'email' => $data['email'] ?? null,
             'phone' => $data['phone'] ?? null,
             'company' => $data['company'] ?? null,
+            'looking_for' => $data['looking_for'] ?? null,
+            'requirement' => $data['requirement'] ?? null,
+            'timeline' => $data['timeline'] ?? null,
+            'budget' => $data['budget'] ?? null,
             'stage' => $data['stage'] ?? 'new',
             'source' => $data['source'] ?? 'manual',
             'value_cents' => $data['value_cents'] ?? 0,
             'notes' => $data['notes'] ?? null,
             'custom_fields' => $customFields,
+            'created_by' => $request->user()->id,
         ]);
 
         $lead->logActivity(
@@ -144,6 +160,11 @@ class CrmController extends Controller
             'email' => ['nullable', 'email', 'max:160'],
             'phone' => ['nullable', 'string', 'max:32'],
             'company' => ['nullable', 'string', 'max:120'],
+            'looking_for' => ['nullable', 'string', 'max:120'],
+            'requirement' => ['nullable', 'string', 'max:2000'],
+            'timeline' => ['nullable', 'string', 'max:120'],
+            'budget' => ['nullable', 'string', 'max:120'],
+            'assigned_user_id' => ['nullable', 'uuid'],
             'stage' => ['sometimes', 'in:new,contacted,qualified,won,lost'],
             'source' => ['nullable', 'string', 'max:60'],
             'value_cents' => ['nullable', 'integer', 'min:0', 'max:100000000'],
@@ -151,6 +172,16 @@ class CrmController extends Controller
             'custom_fields' => ['sometimes', 'array'],
             'custom_fields.*' => ['nullable', 'string', 'max:1000'],
         ]);
+
+        $this->assertCanEdit($request, $lead);
+        if (array_key_exists('assigned_user_id', $data)) {
+            abort_unless($this->canAssignLead($request->user(), $workspace), 403);
+            if (filled($data['assigned_user_id'])) {
+                abort_unless($workspace->hasMember(User::query()->findOrFail($data['assigned_user_id'])), 422);
+            }
+        } else {
+            unset($data['assigned_user_id']);
+        }
 
         $fromStage = $lead->stage;
         if (array_key_exists('custom_fields', $data)) {
@@ -198,12 +229,108 @@ class CrmController extends Controller
             ->all();
     }
 
+    /**
+     * @param  Collection<int, CrmLead>  $leads
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function leadCards(Workspace $workspace, Collection $leads, User $user): Collection
+    {
+        $chats = WhatsappConversation::query()
+            ->where('workspace_id', $workspace->id)
+            ->where('channel', 'whatsapp')
+            ->where(function ($query) use ($leads) {
+                $query->whereIn('crm_lead_id', $leads->pluck('id'));
+                $phones = $leads->pluck('phone')->filter()->flatMap(
+                    fn ($phone) => [$phone, ltrim((string) $phone, '+')]
+                )->unique()->values();
+                if ($phones->isNotEmpty()) {
+                    $query->orWhereIn('phone', $phones);
+                }
+            })
+            ->get(['id', 'crm_lead_id', 'phone']);
+
+        return $leads->map(function (CrmLead $lead) use ($chats, $user, $workspace) {
+            $chat = $chats->first(fn (WhatsappConversation $chat) => $chat->crm_lead_id === $lead->id
+                || $chat->phone === $lead->phone
+                || $chat->phone === ltrim((string) $lead->phone, '+'));
+
+            return array_merge($lead->toClientArray(), [
+                'whatsapp_conversation_id' => $chat?->id,
+                'can_edit' => $lead->canBeEditedBy($user, $workspace),
+            ]);
+        })->values();
+    }
+
+    /**
+     * @return Collection<int, WhatsappConversation>
+     */
+    private function whatsappChats(Workspace $workspace, CrmLead $lead): Collection
+    {
+        return WhatsappConversation::query()
+            ->where('workspace_id', $workspace->id)
+            ->where('channel', 'whatsapp')
+            ->where(function ($query) use ($lead) {
+                $query->where('crm_lead_id', $lead->id);
+                if (filled($lead->phone)) {
+                    $query->orWhere('phone', $lead->phone)
+                        ->orWhere('phone', ltrim((string) $lead->phone, '+'));
+                }
+            })
+            ->orderByDesc('last_message_at')
+            ->limit(20)
+            ->get();
+    }
+
+    private function whatsappDraft(CrmLead $lead): string
+    {
+        $note = trim((string) preg_replace('/^Website chat:\s*/', '', (string) $lead->notes));
+        $lines = array_filter([
+            filled($lead->name) ? 'Name: '.$lead->name : null,
+            filled($lead->phone) ? 'Phone: '.$lead->phone : null,
+            filled($lead->company) ? 'Company: '.$lead->company : null,
+            filled($lead->looking_for) ? 'Looking for: '.$lead->looking_for : null,
+            filled($lead->requirement) ? 'Requirement: '.$lead->requirement : null,
+            filled($lead->timeline) ? 'Timeline: '.$lead->timeline : null,
+            filled($lead->budget) ? 'Budget: '.$lead->budget : null,
+            $note !== '' ? $note : null,
+        ]);
+
+        return Str::limit(implode("\n", $lines), 1000, '');
+    }
+
+    private function assertCanEdit(Request $request, CrmLead $lead): void
+    {
+        abort_unless($lead->canBeEditedBy($request->user(), $this->workspace($request)), 403);
+    }
+
+    private function canAssignLead(User $user, Workspace $workspace): bool
+    {
+        if ($user->is_superadmin) {
+            return true;
+        }
+
+        return in_array($workspace->roleFor($user), [WorkspaceRole::Owner, WorkspaceRole::Admin], true);
+    }
+
+    /**
+     * @return list<array{id:string, name:string}>
+     */
+    private function memberOptions(Workspace $workspace): array
+    {
+        return $workspace->users()
+            ->orderBy('name')
+            ->get(['users.id', 'users.name'])
+            ->map(fn (User $member) => ['id' => $member->id, 'name' => $member->name])
+            ->all();
+    }
+
     public function destroy(Request $request, CrmLead $lead): RedirectResponse
     {
         $workspace = $this->workspace($request);
         $this->authorize('update', $workspace);
         abort_unless($lead->workspace_id === $workspace->id, 404);
 
+        $this->assertCanEdit($request, $lead);
         $lead->delete();
 
         return redirect()->route('crm.index')->with('success', 'Lead removed');
@@ -214,6 +341,7 @@ class CrmController extends Controller
         $workspace = $this->workspace($request);
         $this->authorize('update', $workspace);
         abort_unless($lead->workspace_id === $workspace->id, 404);
+        $this->assertCanEdit($request, $lead);
 
         $data = $request->validate([
             'body' => ['nullable', 'string', 'max:5000'],
@@ -269,12 +397,16 @@ class CrmController extends Controller
             return back()->with('error', 'Add a phone number on this lead first.');
         }
 
-        $conversation = $conversations->findOrCreate(
+        $existing = $this->whatsappChats($workspace, $lead)->first();
+        $conversation = $existing ?: $conversations->findOrCreate(
             $workspace,
             $lead->phone,
             $lead->name,
             $lead->id
         );
+        if (! $existing) {
+            session()->flash('whatsapp_draft', $this->whatsappDraft($lead));
+        }
         if (! $conversation->isVisibleTo($request->user(), $workspace)) {
             return back()->with('error', 'This lead’s WhatsApp chat is assigned to '.($conversation->assignee?->name ?? 'another team member').'.');
         }
@@ -316,6 +448,7 @@ class CrmController extends Controller
         $this->authorize('update', $workspace);
         abort_unless($lead->workspace_id === $workspace->id, 404);
         abort_unless($attachment->workspace_id === $workspace->id && $attachment->crm_lead_id === $lead->id, 404);
+        $this->assertCanEdit($request, $lead);
 
         $name = $attachment->original_name;
         $kind = $attachment->kind;
@@ -337,12 +470,13 @@ class CrmController extends Controller
         $workspace = $this->workspace($request);
         $this->authorize('update', $workspace);
         abort_unless($lead->workspace_id === $workspace->id, 404);
+        $this->assertCanEdit($request, $lead);
 
         $result = $scoring->score($lead, $request->user()?->id);
 
         return back()->with(
             ($result['ok'] ?? false) ? 'success' : 'error',
-            $result['message'] ?? 'Could not score lead.'
+            $result['message'] ?? 'Could not set priority.'
         );
     }
 
@@ -351,6 +485,7 @@ class CrmController extends Controller
         $workspace = $this->workspace($request);
         $this->authorize('update', $workspace);
         abort_unless($lead->workspace_id === $workspace->id, 404);
+        $this->assertCanEdit($request, $lead);
 
         $result = $scoring->suggestFollowUp($lead, $request->user()?->id);
 

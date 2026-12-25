@@ -17,6 +17,7 @@ class WhatsappConversation extends Model
         'crm_lead_id',
         'assigned_user_id',
         'phone',
+        'channel',
         'contact_name',
         'external_conversation_id',
         'status',
@@ -117,6 +118,7 @@ class WhatsappConversation extends Model
         return [
             'id' => $this->id,
             'phone' => $this->phone,
+            'channel' => $this->channel ?: 'whatsapp',
             'contact_name' => $this->contact_name,
             'crm_lead_id' => $this->crm_lead_id,
             'assigned_user_id' => $this->assigned_user_id,

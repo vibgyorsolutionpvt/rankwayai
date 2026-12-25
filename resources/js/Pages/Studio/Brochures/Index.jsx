@@ -35,8 +35,11 @@ export default function Index({
             }
         >
             <Head title="Brochures" />
-            <div className="atlas-shell space-y-4">
+            <div className="app-page space-y-3">
+                <div className="rounded-[10px] border border-line bg-white px-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
                 <StudioSubnav active="brochures" />
+                </div>
+                <div className="space-y-3">
                 <form
                     className="atlas-panel grid gap-3 p-4 md:grid-cols-2"
                     onSubmit={(e) => {
@@ -45,7 +48,7 @@ export default function Index({
                     }}
                 >
                     <div className="md:col-span-2">
-                        <h3 className="font-display text-lg font-bold text-ink">New brochure</h3>
+                        <h3 className="text-sm font-semibold text-ink">New brochure</h3>
                         <p className="text-sm text-ink-muted">
                             Sections auto-fill from Business Profile — then edit before sharing.
                         </p>
@@ -180,6 +183,7 @@ export default function Index({
                         </div>
                     )}
                 </section>
+                </div>
             </div>
         </AuthenticatedLayout>
     );

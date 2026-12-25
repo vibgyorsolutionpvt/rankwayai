@@ -33,7 +33,7 @@ export default function ColorPicker({
         <div className={`flex items-center gap-2 ${className}`}>
             <label
                 className={
-                    'relative h-10 w-10 shrink-0 overflow-hidden rounded-md border border-line shadow-sm ' +
+                    'relative h-8 w-8 shrink-0 overflow-hidden rounded-[6px] border border-[#e4e4e7] shadow-none ' +
                     (disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer')
                 }
                 title="Pick color"

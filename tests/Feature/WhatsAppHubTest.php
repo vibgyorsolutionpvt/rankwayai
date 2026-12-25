@@ -14,6 +14,7 @@ use App\Models\WhatsappChatbot;
 use App\Models\WhatsappConversation;
 use App\Models\WhatsappMessage;
 use App\Models\Workspace;
+use App\Services\Ai\AiProviderRouter;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\CreditPackCatalog;
 use App\Services\Billing\CreditWalletService;
@@ -21,6 +22,7 @@ use App\Services\Billing\WhatsAppCreditService;
 use App\Services\Channels\ChannelCampaignService;
 use App\Services\Integrations\WorkspaceIntegrationService;
 use App\Services\WhatsApp\MetaWhatsAppCloudService;
+use App\Services\WhatsApp\WhatsAppChatbotService;
 use App\Services\WhatsApp\WhatsAppConversationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -1670,6 +1672,9 @@ class WhatsAppHubTest extends TestCase
             ], 200),
         ]);
 
+        $this->postMetaInbound($workspace, 'wamid.T0', 'Goa package chahiye');
+        $this->assertSame(0, WhatsappMessage::query()->where('direction', 'outbound')->count());
+
         $this->postMetaInbound($workspace, 'wamid.T1', 'Hi');
         $this->assertStringContainsString('1. Tour package', (string) WhatsappMessage::query()->where('direction', 'outbound')->latest('id')->value('body'));
 
@@ -1709,6 +1714,9 @@ class WhatsAppHubTest extends TestCase
             ], 200),
         ]);
 
+        $this->postMetaInbound($workspace, 'wamid.S0', 'Need a website');
+        $this->assertSame(0, WhatsappMessage::query()->where('direction', 'outbound')->count());
+
         $this->postMetaInbound($workspace, 'wamid.S1', 'Hi');
         $this->assertStringContainsString('1. Website', (string) WhatsappMessage::query()->where('direction', 'outbound')->latest('id')->value('body'));
         $this->assertStringNotContainsString('Tour package', (string) WhatsappMessage::query()->where('direction', 'outbound')->latest('id')->value('body'));
@@ -1721,6 +1729,78 @@ class WhatsAppHubTest extends TestCase
         $summary = (string) WhatsappMessage::query()->where('direction', 'outbound')->latest('id')->value('body');
         $this->assertStringContainsString('Requirement: School management site', $summary);
         $this->assertStringContainsString('Budget: 2 lakh', $summary);
+    }
+
+    public function test_saved_enquiry_script_is_what_the_bot_asks(): void
+    {
+        [, $workspace] = $this->memberWithWorkspace();
+        app(CreditWalletService::class)->addTopup($workspace, 20);
+        app(WorkspaceIntegrationService::class)->upsert($workspace, 'whatsapp_meta', [
+            'phone_number_id' => '999',
+            'access_token' => 'token',
+            'verify_token' => 'my-verify',
+            'app_secret' => 'hubsecret',
+        ]);
+        WhatsappChatbot::query()->create([
+            'workspace_id' => $workspace->id,
+            'enabled' => true,
+            'mode' => 'software',
+            'flows' => [[
+                'label' => 'SEO',
+                'fields' => [
+                    ['label' => 'Pages', 'ask' => 'Kitne pages chahiye?'],
+                ],
+            ]],
+        ]);
+
+        Http::fake([
+            'graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.FLOW']]], 200),
+        ]);
+
+        $this->postMetaInbound($workspace, 'wamid.F1', 'Hi');
+        $menu = (string) WhatsappMessage::query()->where('direction', 'outbound')->latest('id')->value('body');
+        $this->assertStringContainsString('1. SEO', $menu);
+        $this->assertStringNotContainsString('Website', $menu);
+
+        $this->postMetaInbound($workspace, 'wamid.F2', '1');
+        $this->assertStringContainsString('Kitne pages chahiye?', (string) WhatsappMessage::query()->where('direction', 'outbound')->latest('id')->value('body'));
+
+        $this->postMetaInbound($workspace, 'wamid.F3', '10 pages');
+        $this->assertStringContainsString('Pages: 10 pages', (string) WhatsappMessage::query()->where('direction', 'outbound')->latest('id')->value('body'));
+    }
+
+    public function test_software_enquiry_replies_only_when_its_name_is_called(): void
+    {
+        [$user, $workspace] = $this->memberWithWorkspace();
+        app(CreditWalletService::class)->addTopup($workspace, 20);
+        app(WorkspaceIntegrationService::class)->upsert($workspace, 'whatsapp_meta', [
+            'phone_number_id' => '999',
+            'access_token' => 'token',
+            'verify_token' => 'my-verify',
+            'app_secret' => 'hubsecret',
+        ]);
+        WhatsappChatbot::query()->create([
+            'workspace_id' => $workspace->id,
+            'enabled' => true,
+            'mode' => 'software',
+            'name' => 'Aria',
+        ]);
+
+        Http::fake([
+            'graph.facebook.com/*' => Http::response([
+                'messages' => [['id' => 'wamid.NAME']],
+            ], 200),
+        ]);
+
+        $this->postMetaInbound($workspace, 'wamid.N1', 'Hi');
+        $this->postMetaInbound($workspace, 'wamid.N2', 'Priya website chahiye');
+        $this->assertSame(0, WhatsappMessage::query()->where('direction', 'outbound')->count());
+
+        $this->postMetaInbound($workspace, 'wamid.N3', 'Hi Aria');
+        $this->assertStringContainsString('1. Website', (string) WhatsappMessage::query()->where('direction', 'outbound')->latest('id')->value('body'));
+
+        $this->postMetaInbound($workspace, 'wamid.N4', '1');
+        $this->assertStringContainsString('Website mein kya chahiye?', (string) WhatsappMessage::query()->where('direction', 'outbound')->latest('id')->value('body'));
     }
 
     private function postMetaInbound(Workspace $workspace, string $id, string $text): void
@@ -1782,5 +1862,357 @@ class WhatsAppHubTest extends TestCase
             ['+91 98765 43210', '+9811112222'],
             CrmLead::query()->where('workspace_id', $workspace->id)->orderBy('phone')->pluck('phone')->all(),
         );
+    }
+
+    /**
+     * @return array{reply:?string, choices:list<string>, action:?string}
+     */
+    private function botReply(Workspace $workspace, string $phone, string $text): array
+    {
+        $conversation = WhatsappConversation::query()->firstOrCreate(
+            ['workspace_id' => $workspace->id, 'phone' => $phone],
+            ['channel' => 'whatsapp', 'status' => 'open', 'unread_count' => 0],
+        );
+        $reply = app(WhatsAppChatbotService::class)->draft($workspace, $conversation->fresh(), $text);
+        $conversation->refresh();
+        $state = is_array($conversation->bot_state) ? $conversation->bot_state : [];
+
+        return [
+            'reply' => $reply,
+            'choices' => array_values($state['choices'] ?? []),
+            'action' => $state['action'] ?? null,
+        ];
+    }
+
+    public function test_website_chat_uses_the_workspace_chatbot_and_rankway_database(): void
+    {
+        [$user, $workspace] = $this->memberWithWorkspace();
+        $other = Workspace::factory()->create();
+        WhatsappChatbot::query()->create([
+            'workspace_id' => $workspace->id,
+            'public_key' => 'websitetestkey0123456789abcd',
+            'enabled' => true,
+            'mode' => 'custom',
+            'fallback' => 'Thanks, we will reply shortly.',
+            'rules' => [
+                ['keyword' => 'price', 'reply' => 'Plans start at 999.'],
+            ],
+        ]);
+        WhatsappChatbot::query()->create([
+            'workspace_id' => $other->id,
+            'public_key' => 'otherwebsitekey0123456789abcd',
+            'enabled' => true,
+            'mode' => 'custom',
+            'fallback' => 'Other bot.',
+        ]);
+
+        $this->postJson(route('chat.messages.store', 'websitetestkey0123456789abcd'), [
+            'session' => 'visitor-session-001',
+            'message' => '__start__',
+        ], ['Origin' => 'https://vibgyorsolution.com'])
+            ->assertOk()
+            ->assertHeader('Access-Control-Allow-Origin', '*')
+            ->assertJsonPath('reply', 'What is your name?');
+
+        $this->postJson(route('chat.messages.store', 'websitetestkey0123456789abcd'), [
+            'session' => 'visitor-session-001',
+            'message' => 'Anil',
+        ])->assertOk()->assertJsonPath('reply', 'What is your WhatsApp number?');
+
+        $saved = $this->postJson(route('chat.messages.store', 'websitetestkey0123456789abcd'), [
+            'session' => 'visitor-session-001',
+            'message' => '9889995999',
+        ])->assertOk()->assertJsonPath('reply', 'Saved. Our agent will contact you on WhatsApp at +919889995999.');
+        $bodies = collect($saved->json('messages'))->pluck('body')->all();
+        $this->assertSame('What is your name?', $bodies[0]);
+        $this->assertSame('Anil', $bodies[1]);
+        $this->assertSame('What is your WhatsApp number?', $bodies[2]);
+
+        $conversation = WhatsappConversation::query()->where('workspace_id', $workspace->id)->first();
+        $this->assertNotNull($conversation);
+        $this->assertSame('web', $conversation->channel);
+        $this->assertSame('visitor-session-001', $conversation->external_conversation_id);
+        $this->assertSame(0, WhatsappConversation::query()->where('workspace_id', $other->id)->count());
+        $lead = CrmLead::query()->where('workspace_id', $workspace->id)->first();
+        $this->assertNotNull($lead);
+        $this->assertSame($lead->id, $conversation->fresh()->crm_lead_id);
+        $this->assertSame('Anil', $lead->name);
+        $this->assertSame('+919889995999', $lead->phone);
+        $this->assertSame('website', $lead->source);
+
+        $this->actingAs($user)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->get(route('whatsapp.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('counts.conversations', 0)->has('conversations', 0));
+
+        $whatsapp = app(WhatsAppConversationService::class)->findOrCreate($workspace, '+919889995999');
+        $this->assertSame('whatsapp', $whatsapp->channel);
+        $this->assertSame($lead->id, $whatsapp->crm_lead_id);
+
+        $this->postJson(route('chat.messages.store', 'websitetestkey0123456789abcd'), [
+            'session' => 'visitor-session-001',
+            'message' => 'just looking',
+        ])->assertOk()->assertJsonPath('reply', 'We already have your details. An agent will contact you on WhatsApp.');
+
+        $this->postJson(route('chat.messages.store', 'missingkey0123456789abcdef'), [
+            'session' => 'visitor-session-001',
+            'message' => 'Hi',
+        ])->assertNotFound();
+
+        app(WhatsAppConversationService::class)->sendOutbound($workspace, $conversation->fresh(), 'A teammate is here.');
+        $this->assertSame(
+            'A teammate is here.',
+            WhatsappMessage::query()->where('direction', 'outbound')->latest('id')->value('body'),
+        );
+
+        $this->getJson(route('chat.messages', [
+            'key' => 'websitetestkey0123456789abcd',
+            'session' => 'visitor-session-001',
+        ]))->assertOk()->assertJsonFragment(['body' => 'A teammate is here.']);
+    }
+
+    public function test_website_lead_is_stored_without_a_whatsapp_chat(): void
+    {
+        [$user, $workspace] = $this->memberWithWorkspace();
+        WhatsappChatbot::query()->create([
+            'workspace_id' => $workspace->id,
+            'public_key' => 'websiteleadkey0123456789abc',
+            'enabled' => true,
+            'mode' => 'software',
+        ]);
+
+        $this->postJson(route('chat.lead.store', 'websiteleadkey0123456789abc'), [
+            'name' => 'Anil',
+            'phone' => '9889995999',
+            'note' => "Looking for: Custom software\nSoftware mein kya chahiye? Cabapp",
+        ])->assertOk()->assertJsonPath('ok', true);
+
+        $this->assertSame(0, WhatsappConversation::query()->where('workspace_id', $workspace->id)->count());
+        $lead = CrmLead::query()->where('workspace_id', $workspace->id)->first();
+        $this->assertNotNull($lead);
+        $this->assertSame('+919889995999', $lead->phone);
+        $this->assertSame('website', $lead->source);
+        $this->assertStringContainsString('Cabapp', (string) $lead->notes);
+
+        $this->actingAs($user)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->get(route('whatsapp.index'))
+            ->assertInertia(fn ($page) => $page->where('counts.conversations', 0));
+    }
+
+    public function test_website_chat_asks_one_question_then_the_next_after_the_answer(): void
+    {
+        [, $workspace] = $this->memberWithWorkspace();
+        WhatsappChatbot::query()->create([
+            'workspace_id' => $workspace->id,
+            'public_key' => 'websiteguidekey0123456789ab',
+            'enabled' => true,
+            'mode' => 'software',
+        ]);
+
+        $start = $this->postJson(route('chat.messages.store', 'websiteguidekey0123456789ab'), [
+            'session' => 'visitor-session-040',
+            'message' => '__start__',
+        ])->assertOk();
+        $this->assertSame('What are you looking for?', $start->json('reply'));
+        $this->assertSame(['Website', 'Mobile app', 'Custom software'], $start->json('choices'));
+
+        $next = $this->postJson(route('chat.messages.store', 'websiteguidekey0123456789ab'), [
+            'session' => 'visitor-session-040',
+            'message' => 'Mobile app',
+        ])->assertOk();
+        $this->assertSame('App mein kya chahiye?', $next->json('reply'));
+        $this->assertSame([], $next->json('choices'));
+        $bodies = collect($next->json('messages'))->pluck('body')->all();
+        $this->assertSame([
+            'What are you looking for?',
+            'Mobile app',
+            'App mein kya chahiye?',
+        ], $bodies);
+
+        $this->postJson(route('chat.messages.store', 'websiteguidekey0123456789ab'), [
+            'session' => 'visitor-session-040',
+            'message' => 'Cab booking app',
+        ])->assertOk()->assertJsonPath('reply', 'Kab tak chahiye?');
+
+        $this->postJson(route('chat.messages.store', 'websiteguidekey0123456789ab'), [
+            'session' => 'visitor-session-040',
+            'message' => '2 months',
+        ])->assertOk()->assertJsonPath('reply', 'Budget kitna hai?');
+
+        $this->postJson(route('chat.messages.store', 'websiteguidekey0123456789ab'), [
+            'session' => 'visitor-session-040',
+            'message' => '2 lakh',
+        ])->assertOk()->assertJsonPath('reply', 'What is your name?');
+
+        $this->postJson(route('chat.messages.store', 'websiteguidekey0123456789ab'), [
+            'session' => 'visitor-session-040',
+            'message' => 'Anil',
+        ])->assertOk()->assertJsonPath('reply', 'What is your WhatsApp number?');
+
+        $saved = $this->postJson(route('chat.messages.store', 'websiteguidekey0123456789ab'), [
+            'session' => 'visitor-session-040',
+            'message' => '9889995999',
+        ])->assertOk()->assertJsonPath('reply', 'Saved. Our agent will contact you on WhatsApp at +919889995999.');
+
+        $order = collect($saved->json('messages'))->pluck('body')->all();
+        $this->assertSame('What are you looking for?', $order[0]);
+        $this->assertSame('Mobile app', $order[1]);
+        $this->assertSame('App mein kya chahiye?', $order[2]);
+        $this->assertSame('Cab booking app', $order[3]);
+        $this->assertSame('Budget kitna hai?', $order[6]);
+        $this->assertSame('What is your name?', $order[8]);
+        $this->assertSame('Anil', $order[9]);
+        $this->assertSame('What is your WhatsApp number?', $order[10]);
+
+        $lead = CrmLead::query()->where('workspace_id', $workspace->id)->first();
+        $this->assertNotNull($lead);
+        $this->assertSame('+919889995999', $lead->phone);
+        $this->assertStringContainsString('Looking for: Mobile app', (string) $lead->notes);
+        $this->assertStringContainsString('Requirement: Cab booking app', (string) $lead->notes);
+        $this->assertStringContainsString('Budget: 2 lakh', (string) $lead->notes);
+        $this->assertSame('Mobile app', $lead->looking_for);
+        $this->assertSame('Cab booking app', $lead->requirement);
+        $this->assertSame('2 months', $lead->timeline);
+        $this->assertSame('2 lakh', $lead->budget);
+    }
+
+    public function test_catalog_api_returns_tours_from_the_third_party_database(): void
+    {
+        [, $workspace] = $this->memberWithWorkspace();
+        $this->mock(AiProviderRouter::class, function ($mock) {
+            $mock->shouldReceive('anyConfigured')->andReturn(false);
+        });
+        WhatsappChatbot::query()->create([
+            'workspace_id' => $workspace->id,
+            'public_key' => 'catalogtestkey0123456789abcd',
+            'enabled' => true,
+            'mode' => 'travel',
+            'catalog_base_url' => 'https://catalog.test/api',
+            'catalog_api_key' => 'secret-key',
+        ]);
+
+        Http::fake([
+            'catalog.test/*' => Http::sequence()
+                ->push([
+                    'data' => [
+                        ['name' => 'Old Delhi Walk', 'price' => '₹9,999', 'url' => 'https://catalog.test/old-delhi', 'nights' => '1 day'],
+                        ['name' => 'Delhi Agra 3N', 'price' => '₹24,000', 'url' => 'https://catalog.test/agra'],
+                    ],
+                ])
+                ->push(['data' => []]),
+        ]);
+
+        $list = $this->botReply($workspace, '+919800000010', 'delhi tour ki list');
+        $reply = (string) $list['reply'];
+        $this->assertStringContainsString('Old Delhi Walk', $reply);
+        $this->assertStringContainsString('₹9,999', $reply);
+        $this->assertStringContainsString('Delhi Agra 3N', $reply);
+        $this->assertStringContainsString('https://catalog.test/agra', $reply);
+        Http::assertSent(function ($request) {
+            return str_starts_with($request->url(), 'https://catalog.test/api/tours')
+                && $request['city'] === 'delhi'
+                && $request->hasHeader('Authorization', 'Bearer secret-key');
+        });
+
+        $empty = $this->botReply($workspace, '+919800000011', 'jaipur tour ki list');
+        $this->assertStringContainsString('jaipur ke liye koi tour nahi mila', (string) $empty['reply']);
+    }
+
+    public function test_guided_trip_questions_stay_fixed_and_packages_come_from_the_catalog(): void
+    {
+        [, $workspace] = $this->memberWithWorkspace();
+        $this->mock(AiProviderRouter::class, function ($mock) {
+            $mock->shouldReceive('anyConfigured')->andReturn(false);
+        });
+        WhatsappChatbot::query()->create([
+            'workspace_id' => $workspace->id,
+            'public_key' => 'guidedtestkey0123456789abcd',
+            'enabled' => true,
+            'mode' => 'travel',
+            'catalog_base_url' => 'https://catalog.test/api',
+            'catalog_api_key' => 'secret-key',
+        ]);
+
+        $catalog = [
+            'data' => [
+                ['name' => 'Char Dham Package', 'type' => 'Spiritual Tours', 'destination' => 'Char Dham Yatra', 'price' => '₹49,000', 'url' => 'https://catalog.test/dham'],
+                ['name' => 'Kerala Houseboat', 'type' => 'Family Tours', 'destination' => 'Kerala', 'price' => '₹30,000', 'url' => 'https://catalog.test/kerala'],
+            ],
+        ];
+        Http::fake([
+            'catalog.test/*' => Http::sequence()
+                ->push($catalog)
+                ->push($catalog)
+                ->push($catalog)
+                ->push($catalog)
+                ->push($catalog)
+                ->push(['data' => []]),
+        ]);
+
+        $start = $this->botReply($workspace, '+919800000020', '__start__');
+        $this->assertStringContainsString('What kind of tour are you planning?', (string) $start['reply']);
+        $this->assertSame(['Spiritual Tours', 'Family Tours'], $start['choices']);
+
+        $type = $this->botReply($workspace, '+919800000020', 'Spiritual Tours');
+        $this->assertStringContainsString('Which destination would you like to explore?', (string) $type['reply']);
+        $this->assertSame(['Char Dham Yatra'], $type['choices']);
+
+        $place = $this->botReply($workspace, '+919800000020', 'Char Dham Yatra');
+        $this->assertStringContainsString('Char Dham Package', (string) $place['reply']);
+        $this->assertStringContainsString('₹49,000', (string) $place['reply']);
+        $this->assertSame([], $place['choices']);
+
+        $this->botReply($workspace, '+919800000021', '__start__');
+        $this->botReply($workspace, '+919800000021', 'Family Tours');
+        $none = $this->botReply($workspace, '+919800000021', 'Kerala');
+        $this->assertStringContainsString('No ready package here yet', (string) $none['reply']);
+        $this->assertSame('custom', $none['action']);
+
+        $custom = $this->botReply($workspace, '+919800000021', '__custom__');
+        $this->assertStringContainsString('When do you want to travel?', (string) $custom['reply']);
+    }
+
+    public function test_guided_questions_follow_the_business_and_results_come_from_its_catalog(): void
+    {
+        [, $workspace] = $this->memberWithWorkspace();
+        $this->mock(AiProviderRouter::class, function ($mock) {
+            $mock->shouldReceive('anyConfigured')->andReturn(false);
+        });
+        WhatsappChatbot::query()->create([
+            'workspace_id' => $workspace->id,
+            'public_key' => 'softwareguidekey0123456789ab',
+            'enabled' => true,
+            'mode' => 'software',
+            'catalog_base_url' => 'https://catalog.test/api',
+            'catalog_api_key' => 'secret-key',
+        ]);
+
+        Http::fake([
+            'catalog.test/*' => Http::response([
+                'data' => [
+                    ['name' => 'SEO Starter', 'category' => 'Marketing', 'group' => 'SEO', 'price' => '₹15,000', 'url' => 'https://catalog.test/seo'],
+                    ['name' => 'Shop App', 'category' => 'Development', 'group' => 'Apps', 'price' => '₹80,000'],
+                ],
+            ]),
+        ]);
+
+        $config = $this->getJson(route('chat.show', 'softwareguidekey0123456789ab'))->assertOk();
+        $this->assertTrue($config->json('lead'));
+        $this->assertFalse($config->json('guided'));
+
+        $start = $this->botReply($workspace, '+919800000030', '__start__');
+        $this->assertStringContainsString('What kind of service are you looking for?', (string) $start['reply']);
+        $this->assertSame(['Marketing', 'Development'], $start['choices']);
+
+        $type = $this->botReply($workspace, '+919800000030', 'Marketing');
+        $this->assertStringContainsString('Which option would you like?', (string) $type['reply']);
+        $this->assertSame(['SEO'], $type['choices']);
+
+        $item = $this->botReply($workspace, '+919800000030', 'SEO');
+        $this->assertStringContainsString('SEO Starter', (string) $item['reply']);
+        $this->assertStringContainsString('₹15,000', (string) $item['reply']);
+        Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://catalog.test/api/catalog'));
     }
 }

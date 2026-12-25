@@ -94,7 +94,7 @@ export default function PricingPlans({
                                 href={registerHref}
                                 className={`mt-5 inline-flex rounded-md px-4 py-2.5 text-center text-sm font-semibold transition ${
                                     plan.id === 'growth'
-                                        ? 'bg-signal text-white hover:bg-signal-strong'
+                                        ? 'bg-[#202020] text-white hover:bg-black'
                                         : 'border border-line bg-white/80 text-ink hover:border-signal/40'
                                 }`}
                             >

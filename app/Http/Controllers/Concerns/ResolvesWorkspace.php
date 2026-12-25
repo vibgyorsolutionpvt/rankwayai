@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Models\Workspace;
 use App\Services\Workspaces\VisibleWorkspaceService;
+use App\Support\ActiveWorkspaceStore;
 use App\Support\PublicId;
 use Illuminate\Http\Request;
 
@@ -33,10 +34,18 @@ trait ResolvesWorkspace
         }
 
         if (! $workspace) {
-            $workspace = $visible->first();
-            if ($workspace) {
-                $request->session()->put('active_workspace_id', $workspace->id);
+            $cookieId = ActiveWorkspaceStore::rememberedId($request);
+            if ($cookieId) {
+                $workspace = $visible->firstWhere('id', $cookieId);
             }
+        }
+
+        if (! $workspace) {
+            $workspace = $visible->first();
+        }
+
+        if ($workspace) {
+            ActiveWorkspaceStore::remember($request, $workspace->id);
         }
 
         abort_unless($workspace, 404, 'Create a workspace first.');

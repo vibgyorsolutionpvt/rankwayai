@@ -17,6 +17,7 @@ use App\Services\Channels\ChannelCampaignService;
 use App\Services\Channels\ChannelTemplateService;
 use App\Services\Integrations\IntegrationCatalog;
 use App\Services\Integrations\WorkspaceIntegrationService;
+use App\Services\WhatsApp\EnquiryScript;
 use App\Services\WhatsApp\MetaEmbeddedSignupService;
 use App\Services\WhatsApp\MetaWhatsAppCloudService;
 use App\Services\WhatsApp\WhatsAppChatbotService;
@@ -82,6 +83,7 @@ class WhatsAppController extends Controller
         $user = $request->user();
         $visible = fn () => WhatsappConversation::query()
             ->where('workspace_id', $workspace->id)
+            ->where('channel', 'whatsapp')
             ->visibleTo($user, $workspace);
 
         $seesAll = WhatsappConversation::seesAllFor($user, $workspace);
@@ -158,6 +160,7 @@ class WhatsAppController extends Controller
                 ->values(),
             'activeConversation' => $active,
             'messages' => $messages,
+            'replyDraft' => (string) session()->pull('whatsapp_draft', ''),
             'templates' => ChannelMessageTemplate::query()
                 ->where('workspace_id', $workspace->id)
                 ->where('channel', 'whatsapp')
@@ -999,10 +1002,16 @@ class WhatsAppController extends Controller
             $mode = $preset;
         }
 
+        $bot = $this->ensureChatbotKey($bot);
+
         return [
             'enabled' => (bool) $bot?->enabled,
             'preset' => $preset,
             'mode' => $mode,
+            'public_key' => $bot?->public_key,
+            'catalog_base_url' => (string) ($bot?->catalog_base_url ?? ''),
+            'catalog_api_key_set' => filled($bot?->catalog_api_key),
+            'name' => (string) ($bot?->name ?? ''),
             'fallback' => (string) ($bot?->fallback ?? ''),
             'rules' => collect($bot?->rules ?? [])
                 ->map(fn ($rule) => [
@@ -1012,13 +1021,17 @@ class WhatsAppController extends Controller
                 ->filter(fn ($rule) => $rule['keyword'] !== '' && $rule['reply'] !== '')
                 ->values()
                 ->all(),
+            'flows' => $preset !== null
+                ? (EnquiryScript::clean($bot?->flows) ?: EnquiryScript::defaults($preset))
+                : [],
         ];
     }
 
-    public function saveChatbot(Request $request): RedirectResponse
+    public function saveChatbot(Request $request, ChannelCampaignService $channels): RedirectResponse
     {
         $workspace = $this->workspace($request);
         $this->authorize('update', $workspace);
+        $connected = $channels->provider($workspace, 'whatsapp') !== 'none';
 
         $preset = WhatsAppChatbotService::presetFor($workspace);
         $allowed = $preset !== null ? [$preset] : ['custom'];
@@ -1026,32 +1039,80 @@ class WhatsAppController extends Controller
         $data = $request->validate([
             'enabled' => ['required', 'boolean'],
             'mode' => ['required', 'in:'.implode(',', $allowed)],
+            'name' => ['nullable', 'string', 'max:40'],
+            'catalog_base_url' => ['nullable', 'string', 'max:255'],
+            'catalog_api_key' => ['nullable', 'string', 'max:500'],
             'fallback' => ['nullable', 'string', 'max:1000'],
             'rules' => ['nullable', 'array', 'max:30'],
             'rules.*.keyword' => ['required', 'string', 'max:40'],
             'rules.*.reply' => ['required', 'string', 'max:1000'],
+            'flows' => ['nullable', 'array', 'max:8'],
+            'flows.*.label' => ['required', 'string', 'max:40'],
+            'flows.*.fields' => ['required', 'array', 'min:1', 'max:6'],
+            'flows.*.fields.*.label' => ['required', 'string', 'max:40'],
+            'flows.*.fields.*.ask' => ['required', 'string', 'max:200'],
         ]);
 
-        WhatsappChatbot::query()->updateOrCreate(
-            ['workspace_id' => $workspace->id],
-            [
-                'enabled' => $data['enabled'],
-                'mode' => $data['mode'],
-                'fallback' => trim((string) ($data['fallback'] ?? '')) ?: null,
-                'rules' => collect($data['rules'] ?? [])
-                    ->map(fn ($rule) => [
-                        'keyword' => trim((string) $rule['keyword']),
-                        'reply' => trim((string) $rule['reply']),
-                    ])
-                    ->filter(fn ($rule) => $rule['keyword'] !== '' && $rule['reply'] !== '')
-                    ->values()
-                    ->all(),
-            ],
-        );
+        $bot = WhatsappChatbot::query()->firstOrNew(['workspace_id' => $workspace->id]);
+        $bot->fill([
+            'enabled' => $connected && $data['enabled'],
+            'mode' => $data['mode'],
+            'name' => trim((string) ($data['name'] ?? '')) ?: null,
+            'catalog_base_url' => $this->catalogBaseUrl($data['catalog_base_url'] ?? null),
+            'fallback' => trim((string) ($data['fallback'] ?? '')) ?: null,
+            'rules' => collect($data['rules'] ?? [])
+                ->map(fn ($rule) => [
+                    'keyword' => trim((string) $rule['keyword']),
+                    'reply' => trim((string) $rule['reply']),
+                ])
+                ->filter(fn ($rule) => $rule['keyword'] !== '' && $rule['reply'] !== '')
+                ->values()
+                ->all(),
+            'flows' => $preset !== null ? EnquiryScript::clean($data['flows'] ?? []) : null,
+        ]);
+        if (blank($bot->public_key)) {
+            $bot->public_key = Str::random(32);
+        }
+        if (filled($data['catalog_api_key'] ?? null)) {
+            $bot->catalog_api_key = trim((string) $data['catalog_api_key']);
+        }
+        $bot->save();
 
         return redirect()
             ->route('whatsapp.index', ['view' => 'chatbot'])
             ->with('success', 'WhatsApp chatbot saved. Replies go from this workspace’s connected number.');
+    }
+
+    private function catalogBaseUrl(mixed $value): ?string
+    {
+        $url = rtrim(trim((string) $value), '/');
+        if ($url === '') {
+            return null;
+        }
+
+        if (! filter_var($url, FILTER_VALIDATE_URL) || ! preg_match('/^https?:\/\//i', $url)) {
+            throw ValidationException::withMessages([
+                'catalog_base_url' => 'Catalog API must be an http or https URL.',
+            ]);
+        }
+
+        return $url;
+    }
+
+    private function ensureChatbotKey(?WhatsappChatbot $bot): ?WhatsappChatbot
+    {
+        if (! $bot) {
+            return null;
+        }
+
+        if (filled($bot->public_key)) {
+            return $bot;
+        }
+
+        $bot->public_key = Str::random(32);
+        $bot->save();
+
+        return $bot;
     }
 
     /**

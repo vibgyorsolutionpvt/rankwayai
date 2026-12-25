@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\WorkspaceRole;
+use App\Models\SocialComposePromptHistory;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Billing\BillingService;
@@ -27,6 +28,20 @@ class PlatformAdminTest extends TestCase
             ->get(route('admin.dashboard'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('Admin/Dashboard'));
+    }
+
+    public function test_client_home_opens_dashboard(): void
+    {
+        $client = User::factory()->create([
+            'is_superadmin' => false,
+        ]);
+        $workspace = Workspace::factory()->create();
+        $workspace->users()->attach($client->id, ['role' => WorkspaceRole::Owner->value]);
+
+        $this->actingAs($client)
+            ->withSession(['active_workspace_id' => $workspace->id])
+            ->get(route('home'))
+            ->assertRedirect(route('dashboard'));
     }
 
     public function test_client_cannot_open_admin_dashboard(): void
@@ -86,7 +101,6 @@ class PlatformAdminTest extends TestCase
         $withWorkspace = User::query()->where('email', 'brand@example.com')->first();
         $this->assertNotNull($withWorkspace);
         $this->assertTrue($withWorkspace->workspaces()->exists());
-
 
         $this->actingAs($admin)
             ->get(route('admin.workspaces'))
@@ -172,7 +186,7 @@ class PlatformAdminTest extends TestCase
         $workspace = Workspace::factory()->create(['name' => 'Vibgyor Holidays']);
         $workspace->users()->attach($owner->id, ['role' => WorkspaceRole::Owner->value]);
 
-        \App\Models\SocialComposePromptHistory::query()->create([
+        SocialComposePromptHistory::query()->create([
             'workspace_id' => $workspace->id,
             'user_id' => $owner->id,
             'prompt' => 'create content for agra mathura tour',

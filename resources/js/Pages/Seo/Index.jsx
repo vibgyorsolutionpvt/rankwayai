@@ -9,6 +9,7 @@ import SelectMenu from '@/Components/SelectMenu';
 import TextInput from '@/Components/TextInput';
 import Toggle from '@/Components/Toggle';
 import { confirmAsk } from '@/Components/ConfirmProvider';
+import { writeActiveWorkspaceId } from '@/lib/activeWorkspaceStorage';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -397,7 +398,7 @@ export default function Index({
     pagespeed_quota = null,
     rankway = null,
 }) {
-    const { errors, flash } = usePage().props;
+    const { errors, flash, auth } = usePage().props;
     const initialTab = (() => {
         const q = new URLSearchParams(window.location.search).get('tab');
         return TABS.some((t) => t.id === q) ? q : 'rank';
@@ -563,10 +564,10 @@ export default function Index({
         >
             <Head title="SEO" />
 
-            <div className="atlas-shell space-y-5 stagger">
+            <div className="app-page space-y-3">
                 {flashMsg ? (
                     <div
-                        className={`rounded-lg border px-4 py-2.5 text-sm ${
+                        className={`rounded-md border px-3 py-2 text-sm ${
                             flash?.error
                                 ? 'border-rose-200 bg-rose-50 text-rose-800'
                                 : 'border-emerald-200 bg-emerald-50 text-emerald-800'
@@ -576,13 +577,11 @@ export default function Index({
                     </div>
                 ) : null}
 
-                    <div className="atlas-panel flex flex-wrap items-end justify-between gap-3 p-4">
-                    <div className="min-w-0 flex-1 sm:max-w-xs">
-                        <InputLabel value="Website" />
-                        <div className="mt-1.5">
+                    <div className="app-toolbar">
+                    <div className="min-w-0 w-full sm:max-w-xs">
                             {sites.length > 0 ? (
                                 sites.length === 1 ? (
-                                    <p className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold text-ink">
+                                    <p className="text-sm font-semibold text-ink">
                                         {sites[0].domain}
                                     </p>
                                 ) : (
@@ -602,7 +601,6 @@ export default function Index({
                                     <span className="font-semibold text-ink">{workspace.name}</span>.
                                 </p>
                             )}
-                        </div>
                     </div>
                 </div>
 
@@ -622,11 +620,12 @@ export default function Index({
                                 <PrimaryButton
                                     key={ws.id}
                                     type="button"
-                                    onClick={() =>
+                                    onClick={() => {
+                                        writeActiveWorkspaceId(auth?.user?.id, ws.id);
                                         router.post(route('workspaces.switch', ws.id), {
                                             redirect: 'seo',
-                                        })
-                                    }
+                                        });
+                                    }}
                                 >
                                     Switch to {ws.name} ({ws.sites_count})
                                 </PrimaryButton>
@@ -719,11 +718,11 @@ export default function Index({
                     </div>
                 ) : (
                     <>
-                        <section className="atlas-panel p-4 sm:p-5">
-                            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                        <section className="app-card p-4">
+                            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                                 <div className="min-w-0">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <h3 className="font-display text-xl font-bold text-ink">
+                                        <h3 className="text-[15px] font-semibold text-ink">
                                             {site.domain}
                                         </h3>
                                         <HelpGuide help={SEO_HELP.overview} />
@@ -736,13 +735,11 @@ export default function Index({
                                     </p>
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-4">
-                                    <div className="text-center">
-                                        <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                                            Health
-                                        </div>
+                                <div className="grid min-w-[320px] grid-cols-2 gap-2 sm:grid-cols-4">
+                                    <div className="min-w-[72px] rounded-lg bg-mist px-3 py-2">
+                                        <div className="text-[11px] font-medium text-ink-muted">Health</div>
                                         <div
-                                            className={`font-display text-3xl font-bold tabular-nums ${
+                                            className={`mt-0.5 text-lg font-semibold tabular-nums ${
                                                 (site.health_score ?? 0) >= 70
                                                     ? 'text-emerald-600'
                                                     : (site.health_score ?? 0) >= 40
@@ -753,31 +750,28 @@ export default function Index({
                                             {site.health_score ?? 0}%
                                         </div>
                                     </div>
-                                    <div className="hidden h-10 w-px bg-line sm:block" />
-                                    <div className="grid grid-cols-3 gap-4 text-center">
-                                        <div>
-                                            <div className="font-display text-xl font-bold text-rose-600">
-                                                {criticalCount}
-                                            </div>
-                                            <div className="text-[11px] text-ink-muted">Critical</div>
+                                    <div className="min-w-[72px] rounded-lg bg-mist px-3 py-2">
+                                        <div className="text-[11px] font-medium text-ink-muted">Critical</div>
+                                        <div className="mt-0.5 text-lg font-semibold tabular-nums text-rose-600">
+                                            {criticalCount}
                                         </div>
-                                        <div>
-                                            <div className="font-display text-xl font-bold text-ink">
-                                                {openTasks.length}
-                                            </div>
-                                            <div className="text-[11px] text-ink-muted">To-dos</div>
+                                    </div>
+                                    <div className="min-w-[72px] rounded-lg bg-mist px-3 py-2">
+                                        <div className="text-[11px] font-medium text-ink-muted">To-dos</div>
+                                        <div className="mt-0.5 text-lg font-semibold tabular-nums text-ink">
+                                            {openTasks.length}
                                         </div>
-                                        <div>
-                                            <div className="font-display text-xl font-bold text-ink">
-                                                {stats?.pages ?? pages.length}
-                                            </div>
-                                            <div className="text-[11px] text-ink-muted">Pages</div>
+                                    </div>
+                                    <div className="min-w-[72px] rounded-lg bg-mist px-3 py-2">
+                                        <div className="text-[11px] font-medium text-ink-muted">Pages</div>
+                                        <div className="mt-0.5 text-lg font-semibold tabular-nums text-ink">
+                                            {stats?.pages ?? pages.length}
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
+                            <div className="mt-3 flex flex-wrap gap-2">
                                 <PrimaryButton
                                     type="button"
                                     processing={scanning}
@@ -796,6 +790,7 @@ export default function Index({
                                     Scan again
                                 </PrimaryButton>
                                 <SecondaryButton
+                                    ghost
                                     type="button"
                                     disabled={seoJsLocked || !providers.js_render}
                                     processing={scanning}
@@ -824,6 +819,7 @@ export default function Index({
                                 </SecondaryButton>
                                 {(site.crawl_mode || 'static') === 'js' && (
                                     <SecondaryButton
+                                        ghost
                                         type="button"
                                         processing={scanning}
                                         onClick={() => {
@@ -842,6 +838,7 @@ export default function Index({
                                     </SecondaryButton>
                                 )}
                                 <SecondaryButton
+                                    ghost
                                     type="button"
                                     processing={buildingTodos}
                                     onClick={() => {
@@ -862,6 +859,7 @@ export default function Index({
                                     Build to-dos
                                 </SecondaryButton>
                                 <SecondaryButton
+                                    ghost
                                     type="button"
                                     disabled={seoApisLocked || !site}
                                     onClick={async () => {
@@ -902,6 +900,7 @@ export default function Index({
                                     {site.gsc_connected ? 'GSC connected' : 'Connect GSC'}
                                 </SecondaryButton>
                                 <SecondaryButton
+                                    ghost
                                     type="button"
                                     disabled={seoApisLocked || pagespeedOnCooldown}
                                     title={
@@ -958,7 +957,7 @@ export default function Index({
                             ) : null}
                         </section>
 
-                        <div className="inline-flex flex-wrap gap-0.5 rounded-lg border border-line bg-mist/80 p-1">
+                        <div className="app-tabs rounded-[10px] border border-line bg-white px-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
                             {TABS.map((t) => (
                                 <button
                                     key={t.id}
@@ -969,11 +968,7 @@ export default function Index({
                                         url.searchParams.set('tab', t.id);
                                         window.history.replaceState({}, '', url);
                                     }}
-                                    className={`rounded-md px-3.5 py-1.5 text-sm font-semibold transition ${
-                                        tab === t.id
-                                            ? 'bg-white text-ink shadow-sm'
-                                            : 'text-ink-muted hover:text-ink'
-                                    }`}
+                                    className={`app-tab ${tab === t.id ? 'app-tab-active' : ''}`}
                                 >
                                     {t.label}
                                     {t.id === 'fix' && openIssues.length > 0 ? (
@@ -995,11 +990,12 @@ export default function Index({
                             ))}
                         </div>
 
+                        <div className="space-y-3">
                         {tab === 'rank' ? (
-                            <section className="atlas-panel space-y-4 p-4 sm:p-5">
+                            <section className="app-card space-y-4 p-4">
                                 <div className="flex flex-wrap items-center justify-between gap-3">
                                     <div>
-                                        <div className="text-sm font-bold text-ink">
+                                        <div className="text-sm font-semibold text-ink">
                                             Rankway Score & estimated rank
                                         </div>
                                         <p className="mt-1 max-w-2xl text-xs text-ink-muted">
@@ -1034,44 +1030,44 @@ export default function Index({
                                     </p>
                                 ) : (
                                     <>
-                                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                                            <div className="rounded-xl border border-line bg-white p-4">
-                                                <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                                        <div className="grid grid-cols-2 border border-line sm:grid-cols-4">
+                                            <div className="border-b border-line px-3 py-2.5 sm:border-b-0 sm:border-r">
+                                                <p className="text-[11px] font-medium text-ink-muted">
                                                     Rankway Score
                                                 </p>
-                                                <p className="mt-2 font-display text-4xl font-bold tabular-nums text-ink">
+                                                <p className="mt-1 text-lg font-semibold tabular-nums text-ink">
                                                     {rankway.result.rankway_score ?? '—'}
-                                                    <span className="text-lg text-ink-muted">
+                                                    <span className="text-sm font-medium text-ink-muted">
                                                         /100
                                                     </span>
                                                 </p>
                                             </div>
-                                            <div className="rounded-xl border border-line bg-white p-4">
-                                                <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                                            <div className="border-b border-line px-3 py-2.5 sm:border-b-0 sm:border-r">
+                                                <p className="text-[11px] font-medium text-ink-muted">
                                                     Est. global rank
                                                 </p>
-                                                <p className="mt-2 font-display text-3xl font-bold tabular-nums text-ink">
+                                                <p className="mt-1 text-lg font-semibold tabular-nums text-ink">
                                                     {rankway.result.global_rank
                                                         ? `#${rankway.result.global_rank}`
                                                         : rankway.result.rank_among_indexed ||
                                                           'Preview'}
                                                 </p>
                                             </div>
-                                            <div className="rounded-xl border border-line bg-white p-4">
-                                                <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                                            <div className="border-b border-line px-3 py-2.5 sm:border-b-0 sm:border-r">
+                                                <p className="text-[11px] font-medium text-ink-muted">
                                                     India rank
                                                 </p>
-                                                <p className="mt-2 font-display text-3xl font-bold tabular-nums text-ink">
+                                                <p className="mt-1 text-lg font-semibold tabular-nums text-ink">
                                                     {rankway.result.country_rank
                                                         ? `#${rankway.result.country_rank}`
                                                         : '—'}
                                                 </p>
                                             </div>
-                                            <div className="rounded-xl border border-line bg-white p-4">
-                                                <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                                            <div className="px-3 py-2.5">
+                                                <p className="text-[11px] font-medium text-ink-muted">
                                                     Indexed sites
                                                 </p>
-                                                <p className="mt-2 font-display text-3xl font-bold tabular-nums text-ink">
+                                                <p className="mt-1 text-lg font-semibold tabular-nums text-ink">
                                                     {rankway.result.indexed_count ?? '—'}
                                                 </p>
                                             </div>
@@ -2340,7 +2336,7 @@ export default function Index({
                                         ) : !google_business.connected ? (
                                             <a
                                                 href={route('seo.sites.gbp', site.id)}
-                                                className="inline-flex rounded-md bg-signal px-3 py-2 text-sm font-semibold text-white"
+                                                className="inline-flex h-7 items-center rounded-[6px] bg-[#202020] px-2.5 text-[13px] font-medium text-white hover:bg-black"
                                             >
                                                 Connect Google Business
                                             </a>
@@ -2559,8 +2555,8 @@ export default function Index({
                                                     className={
                                                         'rounded-md border px-3 py-1.5 text-xs font-semibold transition ' +
                                                         (reportPeriod === opt.id
-                                                            ? 'border-signal bg-signal-soft text-signal-strong'
-                                                            : 'border-line bg-white text-ink hover:border-signal/40')
+                                                            ? 'border-[#202020] bg-[#202020] text-white'
+                                                            : 'border-line bg-white text-ink hover:border-[#cfcfd4]')
                                                     }
                                                 >
                                                     {opt.label}
@@ -2887,12 +2883,13 @@ export default function Index({
                         ) : null}
 
                         {tab === 'map' ? (
-                            <section className="atlas-panel overflow-hidden">
+                            <section className="app-card overflow-hidden">
                                 <PanelTitle
                                     title="Site map"
                                     help={SEO_HELP.siteMap}
                                     action={
                                         <SecondaryButton
+                                            ghost
                                             type="button"
                                             onClick={() =>
                                                 router.get(
@@ -2917,7 +2914,7 @@ export default function Index({
                                             href={architecture.sitemap_url}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="font-semibold text-sky-700 underline-offset-2 hover:underline"
+                                            className="font-semibold text-signal underline-offset-2 hover:underline"
                                         >
                                             {architecture.sitemap_url}
                                         </a>
@@ -2935,46 +2932,79 @@ export default function Index({
                                         {architecture.error}
                                     </p>
                                 ) : null}
-                                <ul className="max-h-[28rem] divide-y divide-line overflow-y-auto">
-                                    {(architecture.nodes || []).length === 0 ? (
-                                        <li className="px-4 py-10 text-center text-sm text-ink-muted">
-                                            {architecture.error
-                                                ? 'Fix sitemap.xml then click Refresh sitemap.'
-                                                : 'Loading URLs from sitemap.xml…'}
-                                        </li>
-                                    ) : (
-                                        architecture.nodes.map((n) => (
-                                            <li key={n.id} className="px-4 py-2.5">
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    {n.priority != null && n.priority !== '' ? (
-                                                        <span className="rounded bg-mist px-1.5 text-[10px] font-bold text-ink-muted">
-                                                            p {n.priority}
-                                                        </span>
-                                                    ) : null}
-                                                    <a
-                                                        href={n.url}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="font-semibold text-ink underline-offset-2 hover:text-sky-700 hover:underline"
-                                                    >
-                                                        {n.title || n.url}
-                                                    </a>
-                                                    {n.crawled ? (
-                                                        <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800">
-                                                            crawled
-                                                        </Badge>
-                                                    ) : null}
-                                                </div>
-                                                <div className="mt-0.5 truncate text-xs text-ink-muted">
-                                                    {n.lastmod ? `lastmod ${n.lastmod} · ` : ''}
-                                                    {n.url}
-                                                </div>
-                                            </li>
-                                        ))
-                                    )}
-                                </ul>
+                                <div className="max-h-[calc(100svh-18rem)] overflow-auto">
+                                    <table className="app-table min-w-[760px]">
+                                        <thead>
+                                            <tr>
+                                                <th className="w-20">Priority</th>
+                                                <th>Page</th>
+                                                <th>URL</th>
+                                                <th className="w-44">Last modified</th>
+                                                <th className="w-28">Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {(architecture.nodes || []).length === 0 ? (
+                                                <tr>
+                                                    <td colSpan={5} className="px-4 py-12 text-center text-sm text-ink-muted">
+                                                        {architecture.error
+                                                            ? 'Fix sitemap.xml then click Refresh sitemap.'
+                                                            : 'Loading URLs from sitemap.xml…'}
+                                                    </td>
+                                                </tr>
+                                            ) : (
+                                                architecture.nodes.map((n) => (
+                                                    <tr key={n.id}>
+                                                        <td className="tabular-nums text-ink-muted">
+                                                            {n.priority != null && n.priority !== ''
+                                                                ? n.priority
+                                                                : '—'}
+                                                        </td>
+                                                        <td>
+                                                            <a
+                                                                href={n.url}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="font-medium text-ink hover:text-signal"
+                                                            >
+                                                                {n.title || n.url}
+                                                            </a>
+                                                        </td>
+                                                        <td className="max-w-[280px] truncate text-xs">
+                                                            <a
+                                                                href={n.url}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="text-ink-muted hover:text-signal"
+                                                            >
+                                                                {n.url}
+                                                            </a>
+                                                        </td>
+                                                        <td className="whitespace-nowrap text-xs text-ink-muted">
+                                                            {n.lastmod
+                                                                ? String(n.lastmod).replace('T', ' ').replace(/\+00:00$/, ' UTC')
+                                                                : '—'}
+                                                        </td>
+                                                        <td>
+                                                            {n.crawled ? (
+                                                                <span className="app-chip bg-emerald-50 text-emerald-700">
+                                                                    Crawled
+                                                                </span>
+                                                            ) : (
+                                                                <span className="app-chip bg-mist text-ink-muted">
+                                                                    Pending
+                                                                </span>
+                                                            )}
+                                                        </td>
+                                                    </tr>
+                                                ))
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
                             </section>
                         ) : null}
+                        </div>
                     </>
                 )}
             </div>

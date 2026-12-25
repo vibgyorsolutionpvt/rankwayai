@@ -67,7 +67,7 @@ export function DetailTrigger({ value, onOpen }) {
             <button
                 type="button"
                 onClick={onOpen}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-signal px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-signal-strong hover:shadow-lift"
+                className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[6px] bg-[#202020] px-2.5 text-[12px] font-medium text-white transition hover:bg-black"
             >
                 <EyeIcon />
                 View

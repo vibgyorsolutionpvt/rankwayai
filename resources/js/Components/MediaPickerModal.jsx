@@ -139,8 +139,8 @@ export default function MediaPickerModal({
                                         className={
                                             'group relative overflow-hidden rounded-md border bg-white text-left transition ' +
                                             (active
-                                                ? 'border-signal ring-2 ring-signal/40'
-                                                : 'border-line hover:border-signal/40')
+                                                ? 'border-[#202020] ring-2 ring-[#202020]/20'
+                                                : 'border-line hover:border-[#cfcfd4]')
                                         }
                                     >
                                         <div className="relative aspect-square bg-mist">
@@ -162,7 +162,7 @@ export default function MediaPickerModal({
                                             {asset.name}
                                         </div>
                                         {active ? (
-                                            <span className="absolute left-1 top-1 rounded bg-signal px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                            <span className="absolute left-1 top-1 rounded bg-[#202020] px-1.5 py-0.5 text-[10px] font-bold text-white">
                                                 ✓
                                             </span>
                                         ) : null}
@@ -191,7 +191,7 @@ export default function MediaPickerModal({
                             type="button"
                             disabled={selected.length === 0}
                             onClick={insert}
-                            className="rounded-md bg-signal px-4 py-2 text-sm font-semibold text-white hover:bg-signal-strong disabled:opacity-50"
+                            className="inline-flex h-7 items-center rounded-[6px] bg-[#202020] px-2.5 text-[13px] font-medium text-white hover:bg-black disabled:opacity-50"
                         >
                             Insert
                             {selected.length > 1 ? ` ${selected.length}` : ''}

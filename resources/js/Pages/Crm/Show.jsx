@@ -3,6 +3,7 @@ import HelpGuide, { HELP } from '@/Components/HelpGuide';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
+import SelectMenu from '@/Components/SelectMenu';
 import TextInput from '@/Components/TextInput';
 import { confirmAsk } from '@/Components/ConfirmProvider';
 import { Head, Link, router, useForm } from '@inertiajs/react';
@@ -23,7 +24,7 @@ const activityLabel = {
     whatsapp: 'WhatsApp',
     file: 'File',
     quotation: 'Quote',
-    score: 'Score',
+    score: 'Priority',
     follow_up: 'Follow-up',
 };
 
@@ -48,6 +49,9 @@ export default function Show({
     conversations = [],
     attachments = [],
     customFieldDefinitions = [],
+    canEdit = false,
+    canAssign = false,
+    members = [],
 }) {
     const noteForm = useForm({ body: '', files: [] });
     const detailsForm = useForm({
@@ -55,6 +59,10 @@ export default function Show({
         email: lead.email || '',
         phone: lead.phone || '',
         company: lead.company || '',
+        looking_for: lead.looking_for || '',
+        requirement: lead.requirement || '',
+        timeline: lead.timeline || '',
+        budget: lead.budget || '',
         value_cents: lead.value_cents || 0,
         notes: lead.notes || '',
         custom_fields: { ...(lead.custom_fields || {}) },
@@ -87,7 +95,7 @@ export default function Show({
                                           : 'border-line bg-mist text-ink-muted')
                                 }
                             >
-                                {lead.score} {lead.score_band}
+                                Priority {lead.score}/10 · {lead.score_band}
                             </span>
                         ) : null}
                     </div>
@@ -96,17 +104,17 @@ export default function Show({
         >
             <Head title={`${lead.name} · CRM`} />
 
-            <div className="atlas-shell space-y-4">
-                <div className="flex flex-wrap gap-1.5">
+            <div className="app-page space-y-3">
+                <div className="app-toolbar">
                     {stages.map((s) => (
                         <button
                             key={s}
                             type="button"
                             disabled={s === lead.stage}
-                            className={`rounded border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ${
+                            className={`rounded-md px-2.5 py-1 text-[12px] font-medium ${
                                 s === lead.stage
-                                    ? 'border-signal/40 bg-signal/10 text-ink'
-                                    : 'border-line text-ink-muted hover:border-signal/40 hover:text-ink'
+                                    ? 'bg-[#202020] text-white'
+                                    : 'text-ink-muted hover:bg-mist hover:text-ink'
                             }`}
                             onClick={() => router.patch(route('crm.update', lead.id), { stage: s })}
                         >
@@ -115,7 +123,7 @@ export default function Show({
                     ))}
                     <button
                         type="button"
-                        className="ml-auto rounded border border-rose-200 px-2.5 py-1 text-[11px] font-semibold uppercase text-rose-600"
+                        className="ml-auto rounded-md px-2.5 py-1 text-[12px] font-medium text-rose-600 hover:bg-rose-50"
                         onClick={async () => {
                             const ok = await confirmAsk({
                                 title: 'Delete this lead?',
@@ -131,10 +139,10 @@ export default function Show({
                     </button>
                 </div>
 
-                <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+                <div className="grid gap-3 lg:grid-cols-[320px_minmax(0,1fr)]">
                     <aside className="space-y-4">
                         <section className="atlas-panel p-4">
-                            <h3 className="font-display text-lg font-bold text-ink">AI score</h3>
+                            <h3 className="font-display text-lg font-bold text-ink">Priority</h3>
                             <div className="mt-3 flex flex-wrap items-center gap-2">
                                 {lead.score != null ? (
                                     <>
@@ -148,7 +156,7 @@ export default function Show({
                                                       : 'bg-slate-100 text-slate-700')
                                             }
                                         >
-                                            {lead.score} · {(lead.score_band || '').toUpperCase()}
+                                            Priority {lead.score}/10 · {(lead.score_band || '').toUpperCase()}
                                         </span>
                                         <span className="text-[11px] text-ink-muted">
                                             {lead.score_source || '—'}
@@ -156,7 +164,7 @@ export default function Show({
                                         </span>
                                     </>
                                 ) : (
-                                    <p className="text-sm text-ink-muted">Not scored yet.</p>
+                                    <p className="text-sm text-ink-muted">Priority not set.</p>
                                 )}
                             </div>
                             {lead.score_reason ? (
@@ -168,12 +176,14 @@ export default function Show({
                             <div className="mt-3 flex flex-wrap gap-2">
                                 <SecondaryButton
                                     type="button"
+                                    disabled={!canEdit}
                                     onClick={() => router.post(route('crm.score', lead.id))}
                                 >
-                                    Score lead
+                                    Set priority
                                 </SecondaryButton>
                                 <SecondaryButton
                                     type="button"
+                                    disabled={!canEdit}
                                     onClick={() => router.post(route('crm.follow-up', lead.id))}
                                 >
                                     Suggest follow-up
@@ -204,13 +214,40 @@ export default function Show({
 
                         <section className="atlas-panel p-4">
                             <h3 className="font-display text-lg font-bold text-ink">Contact</h3>
+                            {canAssign ? (
+                                <div className="mt-3">
+                                    <InputLabel value="Assigned to" />
+                                    <SelectMenu
+                                        className="mt-1.5"
+                                        value={lead.assigned_user_id || ''}
+                                        onChange={(id) =>
+                                            router.patch(route('crm.update', lead.id), {
+                                                assigned_user_id: id || null,
+                                            })
+                                        }
+                                        options={[
+                                            { value: '', label: 'Unassigned' },
+                                            ...members.map((member) => ({
+                                                value: member.id,
+                                                label: member.name,
+                                            })),
+                                        ]}
+                                    />
+                                </div>
+                            ) : lead.assigned_user_id ? (
+                                <p className="mt-2 text-xs text-ink-muted">
+                                    Assigned to {members.find((member) => member.id === lead.assigned_user_id)?.name || 'a teammate'}
+                                </p>
+                            ) : null}
                             <form
                                 className="mt-3 space-y-3"
                                 onSubmit={(e) => {
                                     e.preventDefault();
+                                    if (!canEdit) return;
                                     detailsForm.patch(route('crm.update', lead.id));
                                 }}
                             >
+                            <fieldset disabled={!canEdit} className="space-y-3">
                                 <div>
                                     <InputLabel value="Name" />
                                     <TextInput
@@ -246,6 +283,46 @@ export default function Show({
                                     />
                                 </div>
                                 <div>
+                                    <InputLabel value="Looking for" />
+                                    <TextInput
+                                        className="mt-1.5 w-full"
+                                        value={detailsForm.data.looking_for}
+                                        onChange={(e) => detailsForm.setData('looking_for', e.target.value)}
+                                    />
+                                </div>
+                                <div>
+                                    <InputLabel value="Requirement" />
+                                    <textarea
+                                        className="atlas-input mt-1.5 min-h-20 w-full"
+                                        value={detailsForm.data.requirement}
+                                        onChange={(e) => detailsForm.setData('requirement', e.target.value)}
+                                    />
+                                </div>
+                                <div>
+                                    <InputLabel value="Timeline" />
+                                    <TextInput
+                                        className="mt-1.5 w-full"
+                                        value={detailsForm.data.timeline}
+                                        onChange={(e) => detailsForm.setData('timeline', e.target.value)}
+                                    />
+                                </div>
+                                <div>
+                                    <InputLabel value="Budget" />
+                                    <TextInput
+                                        className="mt-1.5 w-full"
+                                        value={detailsForm.data.budget}
+                                        onChange={(e) => detailsForm.setData('budget', e.target.value)}
+                                    />
+                                </div>
+                                <div>
+                                    <InputLabel value="Notes" />
+                                    <textarea
+                                        className="atlas-input mt-1.5 min-h-16 w-full"
+                                        value={detailsForm.data.notes}
+                                        onChange={(e) => detailsForm.setData('notes', e.target.value)}
+                                    />
+                                </div>
+                                <div>
                                     <InputLabel value="Deal value (USD)" />
                                     <TextInput
                                         type="number"
@@ -274,7 +351,14 @@ export default function Show({
                                         />
                                     </div>
                                 ))}
-                                <PrimaryButton processing={detailsForm.processing}>Save details</PrimaryButton>
+                                {canEdit ? (
+                                    <PrimaryButton processing={detailsForm.processing}>Save details</PrimaryButton>
+                                ) : (
+                                    <p className="text-xs text-ink-muted">
+                                        Only an admin, the assigned person, or the person who added a manual lead can edit this.
+                                    </p>
+                                )}
+                            </fieldset>
                             </form>
                             <div className="mt-3 border-t border-line pt-3 text-xs text-ink-muted">
                                 Source: {lead.source || '—'}
@@ -290,7 +374,7 @@ export default function Show({
                                     disabled={!lead.phone}
                                     onClick={() => router.post(route('crm.whatsapp.open', lead.id))}
                                 >
-                                    Open chat
+                                    {conversations.length ? 'Open WhatsApp' : 'Start WhatsApp'}
                                 </SecondaryButton>
                             </div>
                             {!lead.phone ? (
@@ -332,6 +416,7 @@ export default function Show({
                                 onSubmit={(e) => {
                                     e.preventDefault();
                                     if (!canSubmitNote) return;
+                                    if (!canEdit) return;
                                     noteForm.post(route('crm.notes.store', lead.id), {
                                         forceFormData: true,
                                         onSuccess: () => noteForm.reset('body', 'files'),
@@ -367,7 +452,7 @@ export default function Show({
                                         </p>
                                     ) : null}
                                 </div>
-                                <PrimaryButton processing={noteForm.processing} disabled={!canSubmitNote}>
+                                <PrimaryButton processing={noteForm.processing} disabled={!canEdit || !canSubmitNote}>
                                     Add note
                                 </PrimaryButton>
                             </form>

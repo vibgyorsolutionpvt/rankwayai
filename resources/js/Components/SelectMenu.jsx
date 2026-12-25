@@ -48,8 +48,8 @@ export default function SelectMenu({
             <div className={`relative ${className}`}>
                 <ListboxButton
                     className={
-                        'relative flex w-full items-center gap-2 rounded-md border border-line bg-white py-2.5 pl-3 pr-10 text-left text-sm font-medium text-ink shadow-sm transition ' +
-                        'hover:border-signal/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/30 data-[open]:border-signal ' +
+                        'relative flex h-8 w-full items-center gap-2 rounded-[6px] border border-[#e4e4e7] bg-white py-0 pl-2.5 pr-8 text-left text-[13px] font-medium text-ink shadow-none transition ' +
+                        'hover:border-[#cfcfd4] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#202020]/10 data-[open]:border-[#cfcfd4] ' +
                         'disabled:cursor-not-allowed disabled:opacity-50 ' +
                         buttonClassName
                     }
@@ -122,7 +122,7 @@ export default function SelectMenu({
                                         value={opt.value}
                                         className={({ focus, selected: isSelected }) =>
                                             'relative cursor-pointer select-none px-3 py-2.5 font-medium text-ink transition ' +
-                                            (focus ? 'bg-signal-soft/70 text-signal-strong' : '') +
+                                            (focus ? 'bg-[#f0f1f3] text-ink' : '') +
                                             (isSelected ? ' bg-mist/60' : '')
                                         }
                                     >

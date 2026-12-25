@@ -26,7 +26,7 @@ export default function Profile({
         >
             <Head title="Business Profile" />
 
-            <div className="atlas-shell">
+            <div className="app-page">
                 <BusinessProfilePanel
                     activeWorkspace={activeWorkspace}
                     businessTypes={businessTypes}

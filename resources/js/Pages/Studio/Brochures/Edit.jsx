@@ -81,7 +81,7 @@ export default function Edit({ workspace, brochure, templates = [], brandKits = 
             }
         >
             <Head title={brochure.title} />
-            <div className="atlas-shell grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+            <div className="app-page grid gap-3 lg:grid-cols-[1.15fr_0.85fr]">
                 <form
                     className="atlas-panel space-y-4 p-4"
                     onSubmit={(e) => {

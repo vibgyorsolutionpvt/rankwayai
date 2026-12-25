@@ -1,9 +1,9 @@
 /**
- * rankwayAI wordmark — “Rankway” + accent “AI”.
+ * RankwayAI wordmark.
  */
-export default function BrandName({ className = '', accentClassName = 'text-signal' }) {
+export default function BrandName({ className = '', accentClassName = 'text-ink' }) {
     return (
-        <span className={`font-display font-bold tracking-tight ${className}`}>
+        <span className={`font-brand font-semibold tracking-[-0.02em] ${className}`}>
             Rankway
             <span className={accentClassName}>AI</span>
         </span>

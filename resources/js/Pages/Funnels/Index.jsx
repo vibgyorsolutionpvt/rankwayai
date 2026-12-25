@@ -34,7 +34,7 @@ export default function Index({ workspace, funnels = [] }) {
             }
         >
             <Head title="Funnels" />
-            <div className="atlas-shell space-y-4">
+            <div className="app-page space-y-3">
                 <form
                     className="atlas-panel grid gap-3 p-4 md:grid-cols-2"
                     onSubmit={(e) => {
@@ -47,7 +47,7 @@ export default function Index({ workspace, funnels = [] }) {
                 >
                     <div className="md:col-span-2">
                         <div className="flex items-center gap-1.5">
-                            <h3 className="font-display text-lg font-bold text-ink">
+                            <h3 className="text-sm font-semibold text-ink">
                                 New landing funnel
                             </h3>
                             <HelpGuide help={HELP.funnels} />
@@ -104,7 +104,7 @@ export default function Index({ workspace, funnels = [] }) {
                 </form>
 
                     <div className="atlas-panel overflow-hidden">
-                        <div className="border-b border-line px-4 py-3 font-display text-lg font-bold text-ink">
+                        <div className="border-b border-line px-4 py-2.5 text-sm font-semibold text-ink">
                             Your funnels
                         </div>
                         <ul className="divide-y divide-line">

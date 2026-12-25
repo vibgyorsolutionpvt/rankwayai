@@ -194,24 +194,22 @@ export default function Edit({ workspace, brand, kits = [], brandTones = [] }) {
             }
         >
             <Head title="Brand kits" />
-            <div className="atlas-shell space-y-2.5">
-                <section className="atlas-panel p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="app-page space-y-3">
+                <section className="atlas-panel px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                         <div className="min-w-0">
                             <div className="flex items-center gap-1">
-                                <h3 className="font-display text-base font-bold leading-tight text-ink">
+                                <h3 className="text-sm font-semibold leading-tight text-ink">
                                     Your kits
                                 </h3>
                                 <HelpGuide help={HELP.brand} className="!h-6 !w-6" />
                             </div>
-                            <p className="mt-0.5 text-[11px] leading-snug text-ink-muted">
-                                Multiple kits per business. The{' '}
-                                <span className="font-semibold text-ink">Active</span> kit is used
-                                in SMM, Channels, and AI.
+                            <p className="text-[11px] leading-tight text-ink-muted">
+                                Active kit is used in SMM, Channels, and AI.
                             </p>
                         </div>
                         <form
-                            className="flex flex-wrap items-center gap-2"
+                            className="ml-auto flex flex-wrap items-center gap-2"
                             onSubmit={(e) => {
                                 e.preventDefault();
                                 createForm.post(route('brand.store'), {
@@ -220,7 +218,7 @@ export default function Edit({ workspace, brand, kits = [], brandTones = [] }) {
                             }}
                         >
                             <TextInput
-                                className="w-44"
+                                className="!w-40"
                                 placeholder="New kit name"
                                 value={createForm.data.name}
                                 onChange={(e) => createForm.setData('name', e.target.value)}
@@ -228,12 +226,14 @@ export default function Edit({ workspace, brand, kits = [], brandTones = [] }) {
                                 aria-label="New kit name"
                             />
                             <Toggle
+                                size="sm"
+                                className="!w-auto shrink-0"
                                 checked={!!createForm.data.make_active}
                                 onChange={(v) => createForm.setData('make_active', v)}
                                 label="Make active"
                             />
                             <PrimaryButton
-                                className="!py-2"
+                                className="!h-8"
                                 processing={createForm.processing}
                             >
                                 Add kit
@@ -241,7 +241,7 @@ export default function Edit({ workspace, brand, kits = [], brandTones = [] }) {
                         </form>
                     </div>
 
-                    <div className="mt-2 flex flex-wrap gap-1.5">
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {kits.map((kit) => {
                             const selected = kit.id === brand.id;
                             return (
@@ -250,7 +250,7 @@ export default function Edit({ workspace, brand, kits = [], brandTones = [] }) {
                                     className={
                                         'flex items-center gap-2 rounded-md border px-2.5 py-1 ' +
                                         (selected
-                                            ? 'border-signal bg-signal-soft/50'
+                                            ? 'border-[#202020] bg-[#f7f8fa]'
                                             : 'border-line bg-white')
                                     }
                                 >
@@ -261,7 +261,7 @@ export default function Edit({ workspace, brand, kits = [], brandTones = [] }) {
                                         {kit.name}
                                     </Link>
                                     {kit.is_active ? (
-                                        <span className="rounded bg-signal px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                                        <span className="rounded bg-[#202020] px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
                                             Active
                                         </span>
                                     ) : (

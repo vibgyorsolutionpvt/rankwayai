@@ -16,6 +16,7 @@ use App\Services\Ai\AiContentService;
 use App\Services\Billing\PlanAccess;
 use App\Services\Workspaces\ProvisionClientWorkspace;
 use App\Services\Workspaces\VisibleWorkspaceService;
+use App\Support\ActiveWorkspaceStore;
 use App\Support\BusinessTypes;
 use App\Support\DomainNormalizer;
 use App\Support\NavModules;
@@ -50,7 +51,7 @@ class WorkspacePageController extends Controller
 
         $members = [];
         if ($active) {
-            $request->session()->put('active_workspace_id', $active['id']);
+            ActiveWorkspaceStore::remember($request, $active['id']);
             $workspace = Workspace::query()->findOrFail($active['id']);
             $members = $workspace->users()->orderBy('name')->get()->map(fn (User $user) => [
                 'id' => $user->id,
@@ -112,7 +113,7 @@ class WorkspacePageController extends Controller
         }
         $site->refresh();
 
-        $request->session()->put('active_workspace_id', $workspace->id);
+        ActiveWorkspaceStore::remember($request, $workspace->id);
 
         $pages = $site->pages()->count();
         $issues = $site->issues()->where('status', 'open')->count();
@@ -135,7 +136,7 @@ class WorkspacePageController extends Controller
     {
         $this->authorize('view', $workspace);
 
-        $request->session()->put('active_workspace_id', $workspace->id);
+        ActiveWorkspaceStore::remember($request, $workspace->id);
         $request->session()->put('check_social_on_workspace_switch', true);
 
         // Never carry compose draft / AI flash from the previous workspace.

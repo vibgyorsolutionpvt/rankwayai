@@ -1,5 +1,5 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import BusinessCardPreview from '@/Components/Studio/BusinessCardPreview';
+import { CardListPreview, LiveCardPreview } from '@/Components/Studio/BusinessCardPreview';
 import PersonPhotoField from '@/Components/Studio/PersonPhotoField';
 import CompanyLogoField from '@/Components/Studio/CompanyLogoField';
 import StudioSubnav from '@/Components/Studio/StudioSubnav';
@@ -85,27 +85,39 @@ export default function Index({
             }
         >
             <Head title="Business cards" />
-            <div className="atlas-shell space-y-4">
-                <StudioSubnav active="cards" />
+            <div className="app-page space-y-3">
+                <div className="rounded-[10px] border border-line bg-white px-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+                    <StudioSubnav active="cards" />
+                </div>
+                <div className="space-y-3">
                 <form
-                    className="atlas-panel grid items-start gap-4 p-4 lg:grid-cols-[1.15fr_0.85fr]"
+                    className="atlas-panel overflow-hidden"
                     onSubmit={(e) => {
                         e.preventDefault();
                         form.post(route('studio.cards.store'), { forceFormData: true });
                     }}
                 >
-                    <div className="space-y-3">
-                        <h3 className="font-display text-lg font-bold text-ink">New business card</h3>
+                    <div className="border-b border-line px-4 py-3">
+                        <h3 className="text-sm font-semibold text-ink">New business card</h3>
+                        <p className="mt-0.5 text-xs text-ink-muted">
+                            Choose a layout, then fill in the details.
+                        </p>
+                    </div>
 
+                    <div className="border-b border-line px-4 py-4">
                         <TemplatePicker
                             templates={templates}
                             value={form.data.template_key}
                             onChange={(v) => form.setData('template_key', v)}
                             sampleCard={previewCard}
-                            defaultOpen
+                            gallery
                         />
+                    </div>
 
+                    <div className="grid items-start lg:grid-cols-[minmax(0,1fr)_440px]">
+                    <div className="space-y-5 p-4">
                         <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="sm:col-span-2 text-[12px] font-semibold text-ink">Card details</div>
                             <div className="sm:col-span-2">
                                 <InputLabel value="Card title *" />
                                 <TextInput
@@ -151,6 +163,7 @@ export default function Index({
                                     label="Public share link"
                                 />
                             </div>
+                            <div className="sm:col-span-2 pt-1 text-[12px] font-semibold text-ink">Person</div>
                             <div>
                                 <InputLabel value="Person name" />
                                 <TextInput
@@ -167,7 +180,7 @@ export default function Index({
                                     onChange={(e) => form.setData('person_title', e.target.value)}
                                 />
                             </div>
-                            <div>
+                            <div className="sm:col-span-2">
                                 <InputLabel value="Company" />
                                 <TextInput
                                     className="mt-1 w-full"
@@ -178,16 +191,17 @@ export default function Index({
                             <div className="sm:col-span-2">
                                 <InputLabel value="Description" />
                                 <p className="mt-0.5 text-xs text-ink-muted">
-                                    Left-aligned on the card. Enter for new line.
+                                    Shown on the card. Press Enter for a new line.
                                 </p>
                                 <textarea
-                                    className="mt-1 w-full rounded-lg border-line text-sm leading-relaxed shadow-sm focus:border-signal focus:ring-signal"
+                                    className="mt-1 w-full rounded-[6px] border-[#e4e4e7] bg-white px-2.5 py-2 text-[13px] leading-relaxed text-ink shadow-none placeholder:text-ink-muted/70 focus:border-[#cfcfd4] focus:ring-2 focus:ring-[#202020]/10"
                                     rows={4}
                                     placeholder="Short bio shown on the card"
                                     value={form.data.tagline}
                                     onChange={(e) => form.setData('tagline', e.target.value)}
                                 />
                             </div>
+                            <div className="sm:col-span-2 pt-1 text-[12px] font-semibold text-ink">Contact</div>
                             <div>
                                 <InputLabel value="Phone" />
                                 <TextInput
@@ -223,7 +237,7 @@ export default function Index({
                             <div className="sm:col-span-2">
                                 <InputLabel value="Address" />
                                 <p className="mt-0.5 text-xs text-ink-muted">
-                                    Connect pe Direction icon — click par Google Maps open hota hai.
+                                    Used for the Direction button on the Connect layout.
                                 </p>
                                 <TextInput
                                     className="mt-1 w-full"
@@ -231,7 +245,7 @@ export default function Index({
                                     onChange={(e) => form.setData('address', e.target.value)}
                                 />
                             </div>
-                            <div className="sm:col-span-2 grid gap-3 rounded-lg border border-line bg-mist/30 p-3 sm:grid-cols-2">
+                            <div className="sm:col-span-2 grid gap-3 rounded-[10px] border border-line bg-mist/40 p-3 sm:grid-cols-2">
                                 <div className="sm:col-span-2 text-sm font-semibold text-ink">
                                     Social links
                                 </div>
@@ -307,7 +321,7 @@ export default function Index({
                                 }}
                             />
                             {needsPhoto ? (
-                                <div className="sm:col-span-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-3">
+                                <div className="sm:col-span-2 rounded-[10px] border border-line bg-mist/40 p-3">
                                     <PersonPhotoField
                                         preview={photoPreview}
                                         initial={
@@ -345,7 +359,7 @@ export default function Index({
                                     <input
                                         type="file"
                                         accept="image/*"
-                                        className="mt-1.5 block w-full text-sm"
+                                        className="mt-1.5 block w-full text-xs text-ink-muted file:mr-3 file:h-8 file:rounded-[6px] file:border-0 file:bg-[#202020] file:px-2.5 file:text-[12px] file:font-medium file:text-white"
                                         onChange={(e) => {
                                             const file = e.target.files?.[0] || null;
                                             form.setData('cover_image', file);
@@ -359,13 +373,17 @@ export default function Index({
                         </div>
                         <PrimaryButton processing={form.processing}>Create card</PrimaryButton>
                     </div>
-                    <div className="sticky top-[5.25rem] self-start rounded-lg border border-emerald-200 bg-emerald-50/40 p-3">
-                        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-emerald-800">
-                            Live preview
+                    <aside className="min-w-0 border-t border-line bg-[#f6f7f8] p-4 lg:sticky lg:top-[5.25rem] lg:self-start lg:border-l lg:border-t-0">
+                        <div className="mb-3 flex items-center justify-between gap-3">
+                            <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                                Live preview
+                            </div>
+                            <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-ink">
+                                {templates.find((t) => t.value === form.data.template_key)?.label || 'Classic'}
+                            </span>
                         </div>
-                        <div className="flex justify-center">
-                            <BusinessCardPreview card={previewCard} size="lg" />
-                        </div>
+                        <LiveCardPreview card={previewCard} />
+                    </aside>
                     </div>
                 </form>
 
@@ -390,7 +408,7 @@ export default function Index({
                                         className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between"
                                     >
                                         <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-                                            <BusinessCardPreview card={card} size="sm" showCta={false} />
+                                            <CardListPreview card={card} />
                                             <div className="min-w-0">
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <div className="font-semibold text-ink">{card.title}</div>
@@ -407,7 +425,7 @@ export default function Index({
                                                 </div>
                                                 <div className="mt-1 text-xs text-ink-muted">
                                                     {card.person_name || card.company_name} ·{' '}
-                                                    {card.template_key} · {card.analytics?.views ?? 0}{' '}
+                                                    {templates.find((t) => t.value === card.template_key)?.label || card.template_key} · {card.analytics?.views ?? 0}{' '}
                                                     views
                                                 </div>
                                             </div>
@@ -415,7 +433,7 @@ export default function Index({
                                         <div className="flex flex-wrap gap-2">
                                             <Link
                                                 href={route('studio.cards.edit', cardId)}
-                                                className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+                                                className="rounded-md border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:bg-mist"
                                             >
                                                 Edit
                                             </Link>
@@ -497,6 +515,7 @@ export default function Index({
                         </div>
                     )}
                 </section>
+                </div>
             </div>
         </AuthenticatedLayout>
     );

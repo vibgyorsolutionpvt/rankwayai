@@ -12,10 +12,15 @@ class WhatsappChatbot extends Model
 
     protected $fillable = [
         'workspace_id',
+        'public_key',
         'enabled',
         'mode',
+        'name',
         'fallback',
         'rules',
+        'flows',
+        'catalog_base_url',
+        'catalog_api_key',
     ];
 
     protected function casts(): array
@@ -23,6 +28,7 @@ class WhatsappChatbot extends Model
         return [
             'enabled' => 'boolean',
             'rules' => 'array',
+            'flows' => 'array',
         ];
     }
 

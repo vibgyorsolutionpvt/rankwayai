@@ -6,6 +6,7 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import SelectMenu from '@/Components/SelectMenu';
 import TextInput from '@/Components/TextInput';
 import { confirmAsk } from '@/Components/ConfirmProvider';
+import { writeActiveWorkspaceId } from '@/lib/activeWorkspaceStorage';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 
 const roleTone = {
@@ -42,11 +43,11 @@ export default function Index({ workspaces, activeWorkspace, members, roles, onb
         >
             <Head title={onboarding ? 'Create workspace' : 'Workspaces'} />
 
-            <div className="atlas-shell space-y-6 stagger">
+            <div className="app-page space-y-3">
                     <section className="atlas-panel overflow-hidden">
-                        <div className="border-b border-line/70 bg-gradient-to-r from-signal-soft/60 to-transparent px-6 py-5">
+                        <div className="border-b border-line px-4 py-3">
                             <div className="flex items-center gap-1.5">
-                                <h3 className="font-display text-lg font-bold text-ink">
+                                <h3 className="text-sm font-semibold text-ink">
                                     Active workspace
                                 </h3>
                                 <HelpGuide help={HELP.workspaces} />
@@ -56,7 +57,7 @@ export default function Index({ workspaces, activeWorkspace, members, roles, onb
                             </p>
                         </div>
 
-                        <div className="space-y-6 p-6">
+                        <div className="space-y-4 p-4">
                             {workspaces.length === 0 ? (
                                 <div className="rounded-md border border-dashed border-line bg-mist/50 px-5 py-8 text-center">
                                     <p className="font-display text-xl font-semibold text-ink">
@@ -75,16 +76,17 @@ export default function Index({ workspaces, activeWorkspace, members, roles, onb
                                             <button
                                                 key={workspace.id}
                                                 type="button"
-                                                onClick={() =>
+                                                onClick={() => {
+                                                    writeActiveWorkspaceId(auth.user?.id, workspace.id);
                                                     router.post(route('workspaces.switch', workspace.id), {}, {
                                                         preserveState: false,
-                                                    })
-                                                }
+                                                    });
+                                                }}
                                                 className={
-                                                    'group rounded-md border px-4 py-4 text-left transition duration-200 ' +
+                                                    'group rounded-md border px-3 py-3 text-left transition ' +
                                                     (active
-                                                        ? 'border-signal bg-signal-soft/50 shadow-lift'
-                                                        : 'border-line bg-white hover:-translate-y-0.5 hover:border-signal/40 hover:shadow-panel')
+                                                        ? 'border-[#202020] bg-[#f7f8fa]'
+                                                        : 'border-line bg-white hover:border-[#cfcfd4]')
                                                 }
                                             >
                                                 <div className="flex items-start justify-between gap-3">
@@ -124,9 +126,9 @@ export default function Index({ workspaces, activeWorkspace, members, roles, onb
 
                     {activeWorkspace ? (
                         <section className="atlas-panel overflow-hidden">
-                            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line/70 px-6 py-5">
+                            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-4 py-3">
                                 <div>
-                                    <h3 className="font-display text-lg font-bold text-ink">
+                                    <h3 className="text-sm font-semibold text-ink">
                                         Members
                                     </h3>
                                     <p className="mt-1 text-sm text-ink-muted">
@@ -189,7 +191,6 @@ export default function Index({ workspaces, activeWorkspace, members, roles, onb
                                                         onChange={(role) =>
                                                             inviteForm.setData('role', role)
                                                         }
-                                                        buttonClassName="!py-2"
                                                         options={inviteRoles.map((role) => ({
                                                             value: role,
                                                             label: role,
@@ -198,7 +199,7 @@ export default function Index({ workspaces, activeWorkspace, members, roles, onb
                                                 </div>
                                             </div>
                                             <PrimaryButton
-                                                className="h-[38px] w-full shrink-0 sm:w-auto"
+                                                className="h-8 w-full shrink-0 sm:w-auto"
                                                 processing={inviteForm.processing}
                                             >
                                                 Add member
@@ -240,7 +241,7 @@ export default function Index({ workspaces, activeWorkspace, members, roles, onb
                                                     {canManage ? (
                                                         <SelectMenu
                                                             className="w-auto min-w-[7.5rem]"
-                                                            buttonClassName="!py-1.5 text-sm"
+                                                            buttonClassName="!h-7 !py-0 !text-[13px]"
                                                             value={member.role}
                                                             disabled={
                                                                 member.id === auth.user.id &&

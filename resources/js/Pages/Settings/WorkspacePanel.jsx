@@ -7,6 +7,7 @@ import TextInput from '@/Components/TextInput';
 import Toggle from '@/Components/Toggle';
 import { moduleTone, toneForModule } from '@/Components/moduleTones';
 import { confirmAsk } from '@/Components/ConfirmProvider';
+import { writeActiveWorkspaceId } from '@/lib/activeWorkspaceStorage';
 import { router, useForm, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 
@@ -200,16 +201,17 @@ export default function WorkspacePanel({
                                     <button
                                         key={workspace.id}
                                         type="button"
-                                        onClick={() =>
+                                        onClick={() => {
+                                            writeActiveWorkspaceId(auth.user?.id, workspace.id);
                                             router.post(route('workspaces.switch', workspace.id), {}, {
                                                 preserveState: false,
-                                            })
-                                        }
+                                            });
+                                        }}
                                         className={
                                             'rounded-md border px-4 py-3.5 text-left transition ' +
                                             (active
-                                                ? 'border-signal bg-signal-soft/50 shadow-lift'
-                                                : 'border-line bg-white hover:border-signal/40')
+                                                ? 'border-[#202020] bg-[#f7f8fa]'
+                                                : 'border-line bg-white hover:border-[#cfcfd4]')
                                         }
                                     >
                                         <div className="flex items-start justify-between gap-3">
@@ -463,7 +465,6 @@ export default function WorkspacePanel({
                                                 onChange={(role) =>
                                                     inviteForm.setData('role', role)
                                                 }
-                                                buttonClassName="!py-2"
                                                 options={inviteRoles.map((role) => ({
                                                     value: role,
                                                     label: role,
@@ -472,7 +473,7 @@ export default function WorkspacePanel({
                                         </div>
                                     </div>
                                     <PrimaryButton
-                                        className="h-[38px] w-full shrink-0 lg:w-auto"
+                                        className="h-8 w-full shrink-0 lg:w-auto"
                                         processing={inviteForm.processing}
                                     >
                                         Add member
@@ -562,7 +563,7 @@ export default function WorkspacePanel({
                                                 {canManage ? (
                                                     <SelectMenu
                                                         className="w-auto min-w-[7.5rem]"
-                                                        buttonClassName="!py-1.5 text-sm"
+                                                        buttonClassName="!h-7 !py-0 !text-[13px]"
                                                         value={member.role}
                                                         disabled={
                                                             member.id === auth.user.id &&

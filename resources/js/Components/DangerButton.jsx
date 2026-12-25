@@ -13,13 +13,13 @@ export default function DangerButton({
         <button
             {...props}
             className={
-                `inline-flex items-center justify-center gap-2 rounded-md bg-danger px-3.5 py-2 text-sm font-semibold text-white transition duration-200 ease-out hover:-translate-y-0.5 hover:bg-danger/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/30 focus-visible:ring-offset-2 active:translate-y-0 disabled:pointer-events-none disabled:opacity-50 ` +
+                `inline-flex h-7 items-center justify-center gap-1.5 rounded-[6px] bg-[#d92d20] px-2.5 text-[13px] font-medium text-white transition hover:bg-[#b42318] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d92d20]/25 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 ` +
                 className
             }
             disabled={busy}
             aria-busy={busy || undefined}
         >
-            {processing ? <ButtonSpinner className="h-4 w-4 text-white" /> : null}
+            {processing ? <ButtonSpinner className="h-3.5 w-3.5 text-white" /> : null}
             {children}
         </button>
     );

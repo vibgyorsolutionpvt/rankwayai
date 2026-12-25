@@ -4,6 +4,7 @@ import CreateWorkspaceModal from '@/Components/CreateWorkspaceModal';
 import Dropdown from '@/Components/Dropdown';
 import SocialConnectionAlertModal from '@/Components/SocialConnectionAlertModal';
 import { AppFeedback } from '@/Components/ToastProvider';
+import { readActiveWorkspaceId, writeActiveWorkspaceId } from '@/lib/activeWorkspaceStorage';
 import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -319,55 +320,24 @@ function NavIcon({ name, className = 'h-4 w-4' }) {
 }
 
 const SECTION_TONES = {
-    Dashboard: {
-        btn: 'bg-sky-100 text-sky-900 hover:bg-sky-200/80',
-        active: 'bg-sky-200 text-sky-950 border-sky-400',
-        subActive: 'bg-sky-200/90 text-sky-950',
-        rail: 'border-sky-200',
-    },
-    Business: {
-        btn: 'bg-rose-50 text-rose-800 hover:bg-rose-100',
-        active: 'bg-rose-100 text-rose-950 border-rose-300',
-        subActive: 'bg-rose-200/80 text-rose-950',
-        rail: 'border-rose-200',
-    },
-    Marketing: {
-        btn: 'bg-fuchsia-50 text-fuchsia-800 hover:bg-fuchsia-100',
-        active: 'bg-fuchsia-100 text-fuchsia-950 border-fuchsia-300',
-        subActive: 'bg-fuchsia-200/80 text-fuchsia-950',
-        rail: 'border-fuchsia-200',
-    },
-    Leads: {
-        btn: 'bg-amber-50 text-amber-900 hover:bg-amber-100',
-        active: 'bg-amber-100 text-amber-950 border-amber-300',
-        subActive: 'bg-amber-200/90 text-amber-950',
-        rail: 'border-amber-200',
-    },
-    Sales: {
-        btn: 'bg-violet-50 text-violet-800 hover:bg-violet-100',
-        active: 'bg-violet-100 text-violet-950 border-violet-300',
-        subActive: 'bg-violet-200/80 text-violet-950',
-        rail: 'border-violet-200',
-    },
-    'Business Studio': {
-        btn: 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100',
-        active: 'bg-emerald-100 text-emerald-950 border-emerald-300',
-        subActive: 'bg-emerald-200/80 text-emerald-950',
-        rail: 'border-emerald-200',
-    },
-    Analytics: {
-        btn: 'bg-teal-50 text-teal-800 hover:bg-teal-100',
-        active: 'bg-teal-100 text-teal-950 border-teal-300',
-        subActive: 'bg-teal-200/80 text-teal-950',
-        rail: 'border-teal-200',
-    },
-    Workspace: {
-        btn: 'bg-slate-100 text-slate-800 hover:bg-slate-200/80',
-        active: 'bg-slate-200 text-slate-950 border-slate-400',
-        subActive: 'bg-slate-200/90 text-slate-950',
-        rail: 'border-slate-200',
-    },
+    Dashboard: quietTone(),
+    Business: quietTone(),
+    Marketing: quietTone(),
+    Leads: quietTone(),
+    Sales: quietTone(),
+    'Business Studio': quietTone(),
+    Analytics: quietTone(),
+    Workspace: quietTone(),
 };
+
+function quietTone() {
+    return {
+        btn: 'text-ink-muted hover:bg-black/[0.06] hover:text-ink',
+        active: 'bg-white text-ink shadow-[0_1px_2px_rgba(16,24,40,0.06)]',
+        subActive: 'bg-white text-ink shadow-[0_1px_2px_rgba(16,24,40,0.06)]',
+        rail: 'border-transparent',
+    };
+}
 
 function routeHref(name, params) {
     if (!name || name === '#' || !route().has(name)) return '#';
@@ -416,26 +386,26 @@ function SubLink({ item, currentTab, onNavigate, tone }) {
             title={tip}
             aria-disabled={isDisabled || undefined}
             className={
-                'block rounded-md px-2.5 py-2 text-[14px] transition ' +
+                'block rounded-md px-2 py-1.5 text-[13px] transition ' +
                 (active && !blocked
                     ? `font-semibold ${tone.subActive}`
                     : isDisabled
-                      ? 'cursor-not-allowed text-ink-muted/55'
-                      : 'font-medium text-ink-muted hover:bg-black/[0.04] hover:text-ink')
+                      ? 'cursor-not-allowed font-medium text-[#4b5563]'
+                      : 'font-medium text-ink hover:bg-black/[0.06] hover:text-ink')
             }
         >
             <span className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-2">
-                    <NavIcon name={item.icon} className="h-4 w-4 shrink-0 opacity-80" />
+                    <NavIcon name={item.icon} className="h-4 w-4 shrink-0" />
                     <span className="truncate">{item.label}</span>
                 </span>
                 {item.comingSoon ? (
-                    <span className="shrink-0 text-[9px] font-bold uppercase tracking-wide text-ink-muted/70">
+                    <span className="shrink-0 text-[9px] font-bold uppercase tracking-wide text-[#4b5563]">
                         Soon
                     </span>
                 ) : blocked ? (
                     <span
-                        className="inline-flex shrink-0 items-center gap-1 text-ink-muted/70"
+                        className="inline-flex shrink-0 items-center gap-1 text-[#4b5563]"
                         title={tip}
                     >
                         <RestrictedIcon />
@@ -475,13 +445,13 @@ function TopLink({ item, currentTab, onNavigate, tone, collapsed = false }) {
             aria-label={item.label}
             aria-disabled={isDisabled || undefined}
             className={
-                'flex w-full items-center rounded-lg border transition ' +
-                (collapsed ? 'justify-center px-2 py-2.5 ' : 'gap-2 px-3 py-2.5 text-[15px] font-semibold ') +
+                'flex w-full items-center rounded-md transition ' +
+                (collapsed ? 'justify-center px-2 py-2 ' : 'gap-2 px-2 py-1.5 text-[13px] font-medium ') +
                 (active && !blocked
                     ? tone.active
                     : isDisabled
-                      ? 'cursor-not-allowed border-transparent text-ink-muted/55'
-                      : 'border-transparent text-ink-muted hover:bg-black/[0.04] hover:text-ink')
+                      ? 'cursor-not-allowed text-[#4b5563]'
+                      : 'text-ink hover:bg-black/[0.06] hover:text-ink')
             }
         >
             {blocked ? (
@@ -493,7 +463,7 @@ function TopLink({ item, currentTab, onNavigate, tone, collapsed = false }) {
                 <>
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
                     {blocked ? (
-                        <span className="shrink-0 text-[9px] font-bold uppercase tracking-wide text-ink-muted/70">
+                        <span className="shrink-0 text-[9px] font-bold uppercase tracking-wide text-[#4b5563]">
                             {locked ? 'Pro' : 'Off'}
                         </span>
                     ) : null}
@@ -513,11 +483,11 @@ function NavGroups({
     onExpandSection,
 }) {
     return (
-        <nav className="space-y-2">
+        <nav className="space-y-3">
             {sections.map((group) => {
                 const tone = SECTION_TONES[group.title] || SECTION_TONES.Workspace;
                 const isSingle = group.items.length === 1;
-                const isOpen = Boolean(openSections[group.title]);
+                const isOpen = collapsed ? Boolean(openSections[group.title]) : true;
 
                 if (isSingle) {
                     return (
@@ -533,15 +503,7 @@ function NavGroups({
                 }
 
                 return (
-                    <div
-                        key={group.title}
-                        className={
-                            'overflow-hidden rounded-lg border transition ' +
-                            (isOpen && !collapsed
-                                ? 'border-line bg-white'
-                                : 'border-transparent bg-transparent')
-                        }
-                    >
+                    <div key={group.title}>
                         <button
                             type="button"
                             title={group.title}
@@ -556,46 +518,18 @@ function NavGroups({
                             className={
                                 'flex w-full items-center transition ' +
                                 (collapsed
-                                    ? 'justify-center rounded-lg px-2 py-2.5 '
-                                    : 'justify-between gap-2 px-3 py-2.5 text-left text-[13px] font-bold uppercase tracking-[0.06em] ') +
-                                (isOpen && !collapsed
-                                    ? `rounded-t-lg ${tone.active}`
-                                    : `rounded-lg ${tone.btn}`)
+                                    ? 'justify-center rounded-md px-2 py-2 text-ink-soft hover:bg-black/[0.06] hover:text-ink'
+                                    : 'px-2 pb-1 pt-1 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-soft')
                             }
                         >
-                            <span
-                                className={
-                                    'flex items-center ' +
-                                    (collapsed ? '' : 'min-w-0 gap-2')
-                                }
-                            >
+                            {collapsed ? (
                                 <NavIcon name={group.icon} className="h-4 w-4 shrink-0" />
-                                {!collapsed ? (
-                                    <span className="truncate">{group.title}</span>
-                                ) : null}
-                            </span>
-                            {!collapsed ? (
-                                <svg
-                                    viewBox="0 0 20 20"
-                                    fill="currentColor"
-                                    className={
-                                        'h-5 w-5 shrink-0 opacity-80 transition ' +
-                                        (isOpen ? 'rotate-180' : '')
-                                    }
-                                    aria-hidden
-                                >
-                                    <path
-                                        fillRule="evenodd"
-                                        d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-                                        clipRule="evenodd"
-                                    />
-                                </svg>
-                            ) : null}
+                            ) : (
+                                <span className="truncate">{group.title}</span>
+                            )}
                         </button>
                         {isOpen && !collapsed ? (
-                            <div
-                                className={`mx-2.5 mb-2 mt-1 space-y-0.5 border-l-2 bg-white py-0.5 pl-2.5 ${tone.rail}`}
-                            >
+                            <div className="space-y-0.5">
                                 {group.items.map((item) => (
                                     <SubLink
                                         key={`${group.title}-${item.label}`}
@@ -632,6 +566,42 @@ export default function AuthenticatedLayout({ header, children }) {
         }
     });
     const [openSections, setOpenSections] = useState({});
+
+    useEffect(() => {
+        if (!user?.id || !activeWorkspace?.id) {
+            return;
+        }
+
+        const storedId = readActiveWorkspaceId(user.id);
+        const storedIsVisible = storedId && workspaces.some((ws) => String(ws.id) === String(storedId));
+
+        if (storedIsVisible && String(storedId) !== String(activeWorkspace.id)) {
+            const restoreKey = `rankway.workspaceRestore.${user.id}`;
+            try {
+                if (window.sessionStorage.getItem(restoreKey) === String(storedId)) {
+                    writeActiveWorkspaceId(user.id, activeWorkspace.id);
+                    return;
+                }
+                window.sessionStorage.setItem(restoreKey, String(storedId));
+            } catch {
+                // ignore
+            }
+
+            router.post(
+                route('workspaces.switch', storedId),
+                { redirect: 'back' },
+                { preserveScroll: false, preserveState: false },
+            );
+            return;
+        }
+
+        writeActiveWorkspaceId(user.id, activeWorkspace.id);
+        try {
+            window.sessionStorage.removeItem(`rankway.workspaceRestore.${user.id}`);
+        } catch {
+            // ignore
+        }
+    }, [user?.id, activeWorkspace?.id, workspaces]);
 
     const toggleDesktopSidebar = () => {
         setSidebarOpen((open) => {
@@ -772,8 +742,17 @@ export default function AuthenticatedLayout({ header, children }) {
         setOpenSections({ [title]: true });
     };
 
-    const homeItem = navItems.find((item) => item.routeName && !item.comingSoon && route().has(item.routeName));
-    const homeHref = homeItem ? route(homeItem.routeName, homeItem.routeParams || {}) : route('profile.edit');
+    const dashboardItem = navItems.find(
+        (item) => item.routeName === 'dashboard' && !item.comingSoon && route().has(item.routeName),
+    );
+    const homeItem =
+        dashboardItem ||
+        navItems.find((item) => item.routeName && !item.comingSoon && route().has(item.routeName));
+    const homeHref = homeItem
+        ? route(homeItem.routeName, homeItem.routeParams || {})
+        : route().has('dashboard')
+          ? route('dashboard')
+          : route('profile.edit');
     const impersonating = Boolean(page.impersonating);
     const simulatingUser = Boolean(page.simulatingUser);
     const impersonator = page.impersonator;
@@ -801,8 +780,8 @@ export default function AuthenticatedLayout({ header, children }) {
                     {(user?.name || 'U').charAt(0).toUpperCase()}
                 </div>
             ) : (
-                <div className="mt-3 rounded-xl border border-line/80 bg-white/90 p-3 shadow-sm shadow-ink/5">
-                    <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
+                <div className="mt-3 rounded-md border border-line bg-white p-2.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-soft">
                         {simulatingUser
                             ? 'Simulating'
                             : user?.is_superadmin
@@ -811,8 +790,8 @@ export default function AuthenticatedLayout({ header, children }) {
                                   : 'Admin'
                               : 'Signed in'}
                     </div>
-                    <div className="mt-1 truncate text-sm font-semibold text-ink">{user?.name}</div>
-                    <div className="truncate text-xs text-ink-muted">{user?.email}</div>
+                    <div className="mt-1 truncate text-[13px] font-semibold text-ink">{user?.name}</div>
+                    <div className="truncate text-xs text-ink-soft">{user?.email}</div>
                     {!user?.is_superadmin || impersonating || simulatingUser ? (
                         <div className="mt-2.5 flex gap-1.5 border-t border-line/70 pt-2.5">
                             <Link
@@ -821,8 +800,8 @@ export default function AuthenticatedLayout({ header, children }) {
                                 className={
                                     'flex-1 rounded-md border px-2 py-1 text-center text-xs font-semibold transition ' +
                                     (route().current('profile.*')
-                                        ? 'border-signal bg-signal-soft text-signal-strong'
-                                        : 'border-line bg-white text-ink-soft hover:border-signal/40 hover:text-signal-strong')
+                                        ? 'border-[#202020] bg-[#202020] text-white'
+                                        : 'border-line bg-white text-ink-soft hover:border-[#cfcfd4] hover:text-ink')
                                 }
                             >
                                 Profile
@@ -834,8 +813,8 @@ export default function AuthenticatedLayout({ header, children }) {
                                     className={
                                         'flex-1 rounded-md border px-2 py-1 text-center text-xs font-semibold transition ' +
                                         (route().current('billing.*')
-                                            ? 'border-signal bg-signal-soft text-signal-strong'
-                                            : 'border-line bg-white text-ink-soft hover:border-signal/40 hover:text-signal-strong')
+                                            ? 'border-[#202020] bg-[#202020] text-white'
+                                            : 'border-line bg-white text-ink-soft hover:border-[#cfcfd4] hover:text-ink')
                                     }
                                 >
                                     Billing
@@ -871,21 +850,21 @@ export default function AuthenticatedLayout({ header, children }) {
             <SocialConnectionAlertModal />
             <aside
                 className={
-                    'sticky top-0 z-30 hidden h-svh shrink-0 self-start flex-col border-r border-line bg-gradient-to-b from-[#fcfcfe] via-white to-[#f5f8fb] transition-[width] duration-200 ease-out lg:flex ' +
-                    (sidebarCollapsed ? 'w-[4.75rem]' : 'w-[248px]')
+                    'sticky top-0 z-30 hidden h-svh shrink-0 self-start flex-col border-r border-[var(--sidebar-line)] bg-[var(--sidebar)] transition-[width] duration-200 ease-out lg:flex ' +
+                    (sidebarCollapsed ? 'w-[5.5rem]' : 'w-[232px]')
                 }
             >
                 <div
                     className={
-                        'flex h-[4.75rem] shrink-0 items-center border-b border-line/70 ' +
+                        'flex h-[52px] shrink-0 items-center border-b border-[var(--sidebar-line)] ' +
                         (sidebarCollapsed ? 'justify-center px-2' : 'px-3')
                     }
                 >
                     <Link href={homeHref} className="flex items-center justify-center">
                         {sidebarCollapsed ? (
-                            <ApplicationLogo className="h-12 w-12" alt="RankwayAI" />
+                            <ApplicationLogo className="h-8 w-16" alt="RankwayAI" />
                         ) : (
-                            <BrandLogo className="h-12 w-auto max-w-[210px]" />
+                            <BrandLogo />
                         )}
                     </Link>
                 </div>
@@ -926,8 +905,8 @@ export default function AuthenticatedLayout({ header, children }) {
                         </button>
                     </div>
                 ) : null}
-                <header className="sticky top-0 z-20 border-b border-line/70 bg-white/85 backdrop-blur-md">
-                    <div className="flex h-[4.75rem] items-center justify-between gap-3 px-4 sm:gap-4 sm:px-6">
+                <header className="sticky top-0 z-20 h-[52px] border-b border-line bg-white/95 backdrop-blur">
+                    <div className="flex h-full items-center justify-between gap-3 px-4 sm:gap-4 sm:px-5">
                         <div className="flex min-w-0 items-center gap-2">
                             <button
                                 type="button"
@@ -984,18 +963,21 @@ export default function AuthenticatedLayout({ header, children }) {
                                     )}
                                 </svg>
                             </button>
-                            <Link href={homeHref} className="flex min-w-0 items-center lg:hidden">
-                                <BrandLogo className="h-10 w-auto max-w-[180px]" />
+                            <Link href={homeHref} className="flex shrink-0 items-center lg:hidden">
+                                <ApplicationLogo className="h-7 w-14 shrink-0 sm:hidden" alt="RankwayAI" />
+                                <BrandLogo className="hidden text-[16px] sm:inline-flex" />
                             </Link>
                         </div>
 
-                        <div className="hidden min-w-0 flex-1 items-center lg:flex">{header}</div>
+                        {header ? (
+                            <div className="app-page-title min-w-0 flex-1">{header}</div>
+                        ) : null}
 
                         <div className="ml-auto flex shrink-0 items-center gap-2">
                             {canCreateWorkspace ? (
                                 <CreateWorkspaceModal
                                     buttonLabel="Create workspace"
-                                    triggerClassName="!px-2.5 !py-1.5 text-xs sm:text-sm"
+                                    triggerClassName="!hidden !h-8 !px-2.5 text-xs sm:!inline-flex sm:text-[13px]"
                                 />
                             ) : null}
 
@@ -1004,7 +986,7 @@ export default function AuthenticatedLayout({ header, children }) {
                                     <Dropdown.Trigger>
                                         <button
                                             type="button"
-                                            className="inline-flex max-w-[10rem] items-center gap-1.5 rounded-md border border-line bg-white px-2.5 py-1.5 text-sm font-semibold text-ink transition hover:border-signal/40 sm:max-w-[14rem]"
+                                            className="inline-flex h-8 max-w-[7.5rem] items-center gap-1.5 rounded-md border border-line bg-white px-2.5 text-[13px] font-medium text-ink transition hover:bg-mist sm:max-w-[14rem]"
                                             title="Switch workspace"
                                         >
                                             <span className="truncate">
@@ -1038,7 +1020,8 @@ export default function AuthenticatedLayout({ header, children }) {
                                                     key={ws.id}
                                                     type="button"
                                                     disabled={active}
-                                                    onClick={() =>
+                                                    onClick={() => {
+                                                        writeActiveWorkspaceId(user?.id, ws.id);
                                                         router.post(
                                                             route('workspaces.switch', ws.id),
                                                             { redirect: 'back' },
@@ -1046,18 +1029,18 @@ export default function AuthenticatedLayout({ header, children }) {
                                                                 preserveScroll: false,
                                                                 preserveState: false,
                                                             },
-                                                        )
-                                                    }
+                                                        );
+                                                    }}
                                                     className={
                                                         'flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition ' +
                                                         (active
-                                                            ? 'bg-signal-soft/60 font-semibold text-ink'
+                                                            ? 'bg-[#f0f1f3] font-semibold text-ink'
                                                             : 'text-ink hover:bg-mist')
                                                     }
                                                 >
                                                     <span className="truncate">{ws.name}</span>
                                                     {active ? (
-                                                        <span className="shrink-0 text-[10px] font-bold uppercase text-signal-strong">
+                                                        <span className="shrink-0 text-[10px] font-bold uppercase text-ink-muted">
                                                             Active
                                                         </span>
                                                     ) : null}
@@ -1079,9 +1062,9 @@ export default function AuthenticatedLayout({ header, children }) {
                                 <Dropdown.Trigger>
                                     <button
                                         type="button"
-                                        className="inline-flex items-center gap-2 rounded-md border border-line bg-white px-2.5 py-1.5 text-sm font-semibold text-ink transition hover:border-signal/40"
+                                        className="inline-flex h-8 items-center gap-2 rounded-md border border-line bg-white px-2 text-[13px] font-medium text-ink transition hover:bg-mist"
                                     >
-                                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-signal-soft text-xs font-bold text-signal-strong">
+                                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-signal-soft text-[10px] font-bold text-signal-strong">
                                             {(user?.name || '?').charAt(0).toUpperCase()}
                                         </span>
                                         <span className="hidden max-w-[9rem] truncate sm:inline">
@@ -1206,7 +1189,15 @@ export default function AuthenticatedLayout({ header, children }) {
                     </div>
 
                     {mobileOpen ? (
-                        <div className="max-h-[70vh] space-y-1 overflow-y-auto border-t border-line bg-[#f7f8fb] px-3 py-3 lg:hidden">
+                        <div className="max-h-[70vh] space-y-1 overflow-y-auto border-t border-[var(--sidebar-line)] bg-[var(--sidebar)] px-3 py-3 lg:hidden">
+                            {canCreateWorkspace ? (
+                                <div className="mb-2">
+                                    <CreateWorkspaceModal
+                                        buttonLabel="Create workspace"
+                                        triggerClassName="w-full !h-8 text-xs"
+                                    />
+                                </div>
+                            ) : null}
                             <NavGroups
                                 sections={sidebarSections}
                                 openSections={openSections}
@@ -1218,8 +1209,7 @@ export default function AuthenticatedLayout({ header, children }) {
                     ) : null}
                 </header>
 
-                <div className="border-b border-line/60 bg-white/60 px-4 py-3 lg:hidden">{header}</div>
-                <main className="flex-1 animate-fade-in">{children}</main>
+                <main className="app-content min-w-0 flex-1">{children}</main>
             </div>
         </div>
     );

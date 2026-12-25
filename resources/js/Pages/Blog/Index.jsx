@@ -363,14 +363,10 @@ export default function Index({
         >
             <Head title="Blog" />
 
-            <div className="atlas-shell space-y-5">
-                <section className="atlas-panel overflow-hidden">
-                    <div className="flex flex-col gap-4 border-b border-line/70 bg-gradient-to-r from-signal-soft/35 via-white to-mist/50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-5">
-                        <div className="min-w-0 flex-1">
-                            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-signal-strong">
-                                Website
-                            </div>
-                            <div className="mt-2 w-full max-w-sm">
+            <div className="app-page space-y-3">
+                <section className="app-toolbar justify-between">
+                    <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0 w-full sm:max-w-xs">
                                 {sites.length > 0 ? (
                                     <SelectMenu
                                         value={site?.id || ''}
@@ -392,20 +388,15 @@ export default function Index({
                                         Add a website in SEO first.
                                     </p>
                                 )}
-                            </div>
                         </div>
 
-                        <div className="inline-flex flex-wrap gap-1 rounded-xl border border-line bg-white/90 p-1.5 shadow-sm">
+                        <div className="app-tabs border-b-0">
                             {TABS.map((t) => (
                                 <button
                                     key={t.id}
                                     type="button"
                                     onClick={() => switchTab(t.id)}
-                                    className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                                        tab === t.id
-                                            ? 'bg-ink text-white shadow-sm'
-                                            : 'text-ink-muted hover:bg-mist hover:text-ink'
-                                    }`}
+                                    className={`app-tab ${tab === t.id ? 'app-tab-active' : ''}`}
                                 >
                                     {t.label}
                                     {t.id === 'write' && draftTotal > 0 ? (
@@ -419,7 +410,7 @@ export default function Index({
                                         </span>
                                     ) : null}
                                     {t.id === 'askefy' && askefy?.connected ? (
-                                        <span className="ml-1.5 text-[10px] font-bold text-emerald-300">
+                                        <span className="ml-1.5 text-[10px] font-bold text-emerald-700">
                                             on
                                         </span>
                                     ) : null}
@@ -429,6 +420,7 @@ export default function Index({
                     </div>
                 </section>
 
+                <div className="space-y-3">
                 {tab === 'write' ? (
                     <section className="atlas-panel overflow-hidden">
                         {reviewingDraft && !seoCmsLocked ? (
@@ -573,7 +565,7 @@ export default function Index({
                                             });
                                         }}
                                     >
-                                        <div className="rounded-lg border border-signal/25 bg-gradient-to-br from-signal-soft/40 via-white to-mist/40 px-4 py-3.5">
+                                        <div className="rounded-md border border-line bg-mist/40 px-4 py-3">
                                             <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-signal-strong">
                                                 Publish flow
                                             </div>
@@ -790,8 +782,8 @@ export default function Index({
                                                 className={
                                                     'rounded-lg border px-3 py-1.5 text-xs font-semibold transition ' +
                                                     (active
-                                                        ? 'border-signal bg-signal-soft/70 text-ink'
-                                                        : 'border-line bg-white text-ink-muted hover:border-signal/40')
+                                                        ? 'border-[#202020] bg-[#202020] text-white'
+                                                        : 'border-line bg-white text-ink-muted hover:border-[#cfcfd4]')
                                                 }
                                             >
                                                 {f.label}
@@ -984,7 +976,7 @@ export default function Index({
                                     type="button"
                                     disabled={!site}
                                     processing={syncingBlogs}
-                                    className="rounded-full px-5"
+                                    className=""
                                     onClick={() => {
                                         if (!site) return;
                                         setSyncingBlogs(true);
@@ -1500,6 +1492,7 @@ export default function Index({
                         )}
                     </section>
                 ) : null}
+                </div>
             </div>
         </AuthenticatedLayout>
     );

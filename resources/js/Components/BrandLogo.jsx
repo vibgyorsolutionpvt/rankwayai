@@ -1,14 +1,18 @@
+import ApplicationLogo from '@/Components/ApplicationLogo';
+import BrandName from '@/Components/BrandName';
+
 /**
- * Full RankwayAI wordmark logo (icon + text).
+ * RankwayAI lockup — RA mark + serif wordmark, same pattern as Askefy.
  */
-export default function BrandLogo({ className = '', alt = 'RankwayAI', ...props }) {
+export default function BrandLogo({ className = '', alt = 'RankwayAI' }) {
     return (
-        <img
-            {...props}
-            src="/img/rankwayai-logo.png?v=3"
-            alt={alt}
-            className={`object-contain ${className}`}
-            decoding="async"
-        />
+        <span
+            aria-label={alt}
+            role="img"
+            className={`inline-flex items-center gap-2.5 leading-none text-ink ${className || 'text-[18px]'}`}
+        >
+            <ApplicationLogo className="h-[1.55em] w-[3.1em] shrink-0" alt="" />
+            <BrandName className="brand-wordmark text-[1em] text-ink" accentClassName="text-ink" />
+        </span>
     );
 }

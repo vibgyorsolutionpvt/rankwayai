@@ -159,7 +159,7 @@ export default function Welcome({ auth, canLogin, canRegister, seo }) {
                 <header className="sticky top-0 z-50 border-b border-line/70 bg-mist/90 backdrop-blur-sm">
                     <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-5">
                         <Link href="/" className="flex items-center" aria-label="RankwayAI home">
-                            <BrandLogo className="h-9 w-auto sm:h-10" />
+                            <BrandLogo className="text-[20px] sm:text-[22px]" />
                         </Link>
                         <nav className="hidden items-center gap-1 md:flex" aria-label="Marketing">
                             <Link
@@ -193,7 +193,7 @@ export default function Welcome({ auth, canLogin, canRegister, seo }) {
                             {auth?.user ? (
                                 <Link
                                     href={route('home')}
-                                    className="rounded-md bg-signal px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-signal-strong"
+                                    className="rounded-[6px] bg-[#202020] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-black"
                                 >
                                     Open app
                                 </Link>
@@ -238,7 +238,7 @@ export default function Welcome({ auth, canLogin, canRegister, seo }) {
                             <div className="mt-8 flex flex-wrap gap-3">
                                 <Link
                                     href={primaryHref}
-                                    className="rounded-md bg-signal px-6 py-3.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-signal-strong"
+                                    className="rounded-[6px] bg-[#202020] px-6 py-3.5 text-sm font-medium text-white transition hover:bg-black"
                                 >
                                     {primaryLabel}
                                 </Link>
@@ -386,7 +386,7 @@ export default function Welcome({ auth, canLogin, canRegister, seo }) {
                     <div className="absolute -right-20 top-0 h-72 w-72 rounded-full bg-signal/25 blur-3xl" />
                     <div className="relative mx-auto max-w-6xl px-6 py-20 text-white sm:py-24">
                         <h2 className="max-w-xl font-display text-3xl font-bold tracking-tight sm:text-4xl">
-                            Start ranking with <BrandName className="text-inherit" accentClassName="text-signal" />.
+                            Start ranking with <BrandName className="text-inherit" accentClassName="text-ink" />.
                         </h2>
                         <p className="mt-4 max-w-lg text-base text-white/70">
                             Free to begin. Connect a site, run a scan, and see what to fix first.
@@ -394,7 +394,7 @@ export default function Welcome({ auth, canLogin, canRegister, seo }) {
                         <div className="mt-8">
                             <Link
                                 href={primaryHref}
-                                className="inline-flex rounded-md bg-signal px-6 py-3.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-signal-strong"
+                                className="inline-flex rounded-[6px] bg-[#202020] px-6 py-3.5 text-sm font-medium text-white transition hover:bg-black"
                             >
                                 {primaryLabel}
                             </Link>
@@ -405,7 +405,7 @@ export default function Welcome({ auth, canLogin, canRegister, seo }) {
                 <footer className="border-t border-line bg-white/80">
                     <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                         <div className="flex items-center gap-2.5">
-                            <BrandLogo className="h-8 w-auto max-w-[160px]" />
+                            <BrandLogo className="text-[16px]" />
                             <p className="text-xs text-ink-muted">Marketing OS for growth teams.</p>
                         </div>
                         <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-ink-muted">

@@ -105,7 +105,7 @@ function ChipRow({ items, value, onChange }) {
                         className={
                             'rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ' +
                             (active
-                                ? 'border-signal bg-signal text-white shadow-sm'
+                                ? 'border-[#202020] bg-[#202020] text-white'
                                 : 'border-line bg-white text-ink-muted hover:border-signal/50 hover:text-ink')
                         }
                     >
@@ -133,7 +133,7 @@ function Pagination({ links = [] }) {
                     className={
                         'rounded-md px-2.5 py-1 text-xs font-semibold ' +
                         (link.active
-                            ? 'bg-signal text-white shadow-sm'
+                            ? 'bg-[#202020] text-white'
                             : 'border border-line bg-white text-ink-muted disabled:opacity-40')
                     }
                     dangerouslySetInnerHTML={{ __html: link.label }}
@@ -227,7 +227,7 @@ export default function Activity({ logs, loginLogs, filters = {}, filterOptions 
                                 className={
                                     'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-semibold transition ' +
                                     (active
-                                        ? 'bg-signal text-white shadow-sm'
+                                        ? 'bg-[#202020] text-white'
                                         : 'text-ink-muted hover:bg-mist hover:text-ink')
                                 }
                             >

@@ -97,6 +97,178 @@ class ChannelCampaignService
     }
 
     /**
+     * @return array{id:string,label:string,ready:bool}
+     */
+    public function emailDefault(Workspace $workspace): array
+    {
+        $id = $this->provider($workspace, 'email');
+        $label = match ($id) {
+            'auto' => 'Automatic — '.implode(', then ', array_map('ucfirst', $this->freeEmailProviders($workspace))),
+            'smtp' => 'Custom SMTP',
+            'zavu' => 'Zavu',
+            'none' => 'No provider connected',
+            default => ucfirst($id),
+        };
+
+        return [
+            'id' => $id,
+            'label' => $label,
+            'ready' => $id !== 'none',
+        ];
+    }
+
+    /**
+     * @return array{ok:bool,provider:string,message:string,response:?string}
+     */
+    public function sendTestEmail(Workspace $workspace, string $to, ?string $provider = null): array
+    {
+        $allowed = array_column($this->emailDeliveryProviders($workspace), 'id');
+        if (is_string($provider) && $provider !== '' && ! in_array($provider, $allowed, true)) {
+            return [
+                'ok' => false,
+                'provider' => $provider,
+                'message' => 'That email provider is not connected.',
+                'response' => null,
+            ];
+        }
+        $provider = in_array($provider, $allowed, true) ? $provider : $this->provider($workspace, 'email');
+        $subject = 'Test email from '.$workspace->name;
+        $body = '<p>This is a manual test from '.e($workspace->name).'.</p><p>The default email provider sent this message.</p>';
+
+        if ($provider === 'none') {
+            return [
+                'ok' => false,
+                'provider' => 'none',
+                'message' => 'No email provider is connected. Connect one in Settings → Providers first.',
+                'response' => null,
+            ];
+        }
+
+        if ($provider === 'smtp') {
+            $result = $this->smtp->send($workspace, $to, $subject, $body);
+
+            return [
+                'ok' => false,
+                'provider' => 'smtp',
+                'message' => $result['ok']
+                    ? 'Custom SMTP accepted the message for '.$to.'. That only means the mail server took it, not that the inbox received it.'
+                    : ($result['error'] ?: 'Custom SMTP rejected the test email.'),
+                'response' => $result['error'] ?? null,
+            ];
+        }
+
+        if (in_array($provider, ['auto', 'brevo', 'resend', 'mailersend', 'sender'], true)) {
+            $order = $provider === 'auto'
+                ? $this->emailProviderOrder($workspace, 'auto')
+                : [$provider];
+            if ($order === []) {
+                return [
+                    'ok' => false,
+                    'provider' => $provider,
+                    'message' => 'No email provider is connected. Connect Brevo, Resend, MailerSend, or Sender in Settings → Providers.',
+                    'response' => null,
+                ];
+            }
+
+            $lastError = null;
+            foreach ($order as $emailProvider) {
+                $dailyRemaining = $this->brevo->remainingDailySends($workspace, $emailProvider);
+                $monthlyRemaining = $this->brevo->remainingMonthlySends($workspace, $emailProvider);
+                if (($dailyRemaining !== null && $dailyRemaining < 1)
+                    || ($monthlyRemaining !== null && $monthlyRemaining < 1)) {
+                    $lastError = ucfirst($emailProvider).' free-plan sending limit reached.';
+
+                    continue;
+                }
+
+                $result = $this->brevo->sendProvider($workspace, $emailProvider, $to, $subject, $body);
+                if ($result['ok']) {
+                    try {
+                        $delivery = $this->brevo->confirmDelivery($workspace, $emailProvider, $result['id'], $to);
+                    } catch (\Throwable $e) {
+                        return [
+                            'ok' => false,
+                            'provider' => $emailProvider,
+                            'message' => ucfirst($emailProvider).' accepted the request, but delivery could not be checked.',
+                            'response' => $e->getMessage(),
+                        ];
+                    }
+                    $delivered = $delivery['state'] === 'delivered';
+
+                    return [
+                        'ok' => $delivered,
+                        'provider' => $emailProvider,
+                        'message' => $delivered
+                            ? 'Delivered to '.$to.' via '.ucfirst($emailProvider).'.'
+                            : $delivery['detail'],
+                        'response' => $delivery['response'] ?? ($result['response'] ?? null),
+                    ];
+                }
+                if (! ($result['quota_exhausted'] ?? false)) {
+                    return [
+                        'ok' => false,
+                        'provider' => $emailProvider,
+                        'message' => $result['error'] ?: ucfirst($emailProvider).' rejected the test email.',
+                        'response' => $result['response'] ?? null,
+                    ];
+                }
+                $lastError = $result['error'];
+            }
+
+            return [
+                'ok' => false,
+                'provider' => $provider,
+                'message' => $lastError ?: 'All connected free email providers have reached their sending caps.',
+                'response' => null,
+            ];
+        }
+
+        $result = $this->sendZavuEmail($workspace, $to, $subject, $body);
+
+        return [
+            'ok' => false,
+            'provider' => 'zavu',
+            'message' => $result['ok']
+                ? 'Zavu accepted the request for '.$to.'. Inbox delivery was not confirmed.'
+                : ($result['error'] ?: 'Zavu rejected the test email.'),
+            'response' => $result['error'] ?? null,
+        ];
+    }
+
+    /**
+     * @return array{ok:bool,id:?string,error:?string}
+     */
+    private function sendZavuEmail(Workspace $workspace, string $to, string $subject, string $body): array
+    {
+        try {
+            $response = Http::withToken($this->integrations->zavuKey($workspace))
+                ->timeout(20)
+                ->acceptJson()
+                ->post(rtrim($this->integrations->zavuBaseUrl($workspace), '/').'/v1/messages', [
+                    'to' => $to,
+                    'channel' => 'email',
+                    'text' => $body,
+                    'subject' => $subject,
+                    'idempotencyKey' => 'email_test_'.Str::lower(Str::random(12)),
+                ]);
+
+            if ($response->successful()) {
+                $id = $response->json('id') ?? $response->json('message.id') ?? 'zavu_'.Str::random(8);
+
+                return ['ok' => true, 'id' => (string) $id, 'error' => null];
+            }
+
+            return [
+                'ok' => false,
+                'id' => null,
+                'error' => Str::limit($response->json('error.message') ?? $response->body(), 240),
+            ];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'id' => null, 'error' => Str::limit($e->getMessage(), 240)];
+        }
+    }
+
+    /**
      * @return list<string>
      */
     private function freeEmailProviders(Workspace $workspace): array

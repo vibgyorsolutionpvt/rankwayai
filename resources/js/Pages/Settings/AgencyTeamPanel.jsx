@@ -112,7 +112,6 @@ export default function AgencyTeamPanel({ agencyTeam, roles = [] }) {
                                 <SelectMenu
                                     value={inviteForm.data.role}
                                     onChange={(role) => inviteForm.setData('role', role)}
-                                    buttonClassName="!py-2"
                                     options={inviteRoles.map((role) => ({
                                         value: role,
                                         label: role,
@@ -121,7 +120,7 @@ export default function AgencyTeamPanel({ agencyTeam, roles = [] }) {
                             </div>
                         </div>
                         <PrimaryButton
-                            className="h-[38px] w-full shrink-0 lg:w-auto"
+                            className="h-8 w-full shrink-0 lg:w-auto"
                             processing={inviteForm.processing}
                         >
                             Add to team
@@ -139,13 +138,13 @@ export default function AgencyTeamPanel({ agencyTeam, roles = [] }) {
                                         className={
                                             'inline-flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs font-semibold ' +
                                             (on
-                                                ? 'border-signal/40 bg-signal-soft text-signal-strong'
+                                                ? 'border-[#202020] bg-[#202020] text-white'
                                                 : 'border-line bg-white text-ink-muted')
                                         }
                                     >
                                         <input
                                             type="checkbox"
-                                            className="rounded border-line text-signal-strong"
+                                            className="rounded border-line text-[var(--check)] focus:ring-[var(--check-ring)]"
                                             checked={on}
                                             onChange={(e) =>
                                                 toggleInviteWorkspace(ws.id, e.target.checked)
@@ -195,13 +194,13 @@ export default function AgencyTeamPanel({ agencyTeam, roles = [] }) {
                                                         className={
                                                             'inline-flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs font-semibold ' +
                                                             (on
-                                                                ? 'border-signal/40 bg-signal-soft text-signal-strong'
+                                                                ? 'border-[#202020] bg-[#202020] text-white'
                                                                 : 'border-line bg-mist/30 text-ink-muted')
                                                         }
                                                     >
                                                         <input
                                                             type="checkbox"
-                                                            className="rounded border-line text-signal-strong"
+                                                            className="rounded border-line text-[var(--check)] focus:ring-[var(--check-ring)]"
                                                             checked={on}
                                                             onChange={(e) =>
                                                                 toggleMemberWorkspace(

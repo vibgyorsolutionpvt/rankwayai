@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ResolvesWorkspace;
+use App\Services\Channels\ChannelCampaignService;
 use App\Services\Integrations\IntegrationCatalog;
 use App\Services\Integrations\WorkspaceIntegrationService;
 use Illuminate\Http\RedirectResponse;
@@ -77,5 +78,27 @@ class IntegrationsController extends Controller
         $integrations->forget($workspace, $provider);
 
         return back()->with('success', 'Provider credentials removed.');
+    }
+
+    public function testEmail(Request $request, ChannelCampaignService $channels): RedirectResponse
+    {
+        $workspace = $this->workspace($request);
+        $this->authorize('update', $workspace);
+
+        $data = $request->validate([
+            'to' => ['required', 'email', 'max:190'],
+            'provider' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        $result = $channels->sendTestEmail($workspace, $data['to'], $data['provider'] ?? null);
+        $payload = [
+            'ok' => $result['ok'],
+            'message' => $result['message'],
+            'response' => $result['response'] ?? null,
+        ];
+
+        return back()
+            ->with($result['ok'] ? 'success' : 'error', $result['message'])
+            ->with('email_test', $payload);
     }
 }

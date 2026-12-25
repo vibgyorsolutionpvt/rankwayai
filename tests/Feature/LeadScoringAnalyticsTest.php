@@ -52,7 +52,8 @@ class LeadScoringAnalyticsTest extends TestCase
 
         $lead->refresh();
         $this->assertNotNull($lead->score);
-        $this->assertGreaterThanOrEqual(71, $lead->score);
+        $this->assertGreaterThanOrEqual(8, $lead->score);
+        $this->assertLessThanOrEqual(10, $lead->score);
         $this->assertSame('hot', $lead->score_band);
         $this->assertNotEmpty($lead->score_reason);
         $this->assertContains($lead->score_source, ['heuristic', 'ai']);
@@ -76,7 +77,7 @@ class LeadScoringAnalyticsTest extends TestCase
             'workspace_id' => $workspace->id,
             'name' => 'Hot lead',
             'stage' => 'qualified',
-            'score' => 88,
+            'score' => 9,
             'score_band' => 'hot',
             'value_cents' => 100000,
         ]);

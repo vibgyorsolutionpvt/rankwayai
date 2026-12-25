@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+
 function quotedFont(name) {
     if (!name) return undefined;
     return /[,\s]/.test(name) ? `"${name}"` : name;
@@ -415,7 +417,7 @@ function CardDescription({
 
 function sizeBox(template, size) {
     if (template === 'digital') {
-        if (size === 'lg') return 'h-[520px] w-[280px]';
+        if (size === 'lg') return 'w-[280px]';
         if (size === 'sm') return 'h-[210px] w-[118px]';
         return 'h-[440px] w-[220px]';
     }
@@ -940,6 +942,94 @@ export default function BusinessCardPreview({
                     color={tc.bar}
                     size="lg"
                 />
+            </div>
+        </div>
+    );
+}
+
+export function CardListPreview({ card }) {
+    const frameRef = useRef(null);
+    const cardRef = useRef(null);
+    const [scale, setScale] = useState(1);
+
+    useLayoutEffect(() => {
+        const frame = frameRef.current;
+        const node = cardRef.current;
+        if (!frame || !node) return undefined;
+
+        const fit = () => {
+            const width = Math.max(node.offsetWidth, 1);
+            const height = Math.max(node.offsetHeight, 1);
+            const next = Math.min(
+                1,
+                (frame.clientWidth - 16) / width,
+                (frame.clientHeight - 16) / height,
+            );
+            setScale(Number.isFinite(next) && next > 0 ? next : 1);
+        };
+
+        fit();
+        const observer = new ResizeObserver(fit);
+        observer.observe(frame);
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, [card?.template_key, card?.id]);
+
+    return (
+        <div
+            ref={frameRef}
+            className="flex h-[156px] w-[220px] shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line bg-[#f6f7f8]"
+        >
+            <div ref={cardRef} className="origin-center" style={{ transform: `scale(${scale})` }}>
+                <BusinessCardPreview card={card} size="sm" showCta={false} />
+            </div>
+        </div>
+    );
+}
+
+export function LiveCardPreview({ card, size = 'lg' }) {
+    const frameRef = useRef(null);
+    const cardRef = useRef(null);
+    const [scale, setScale] = useState(1);
+    const [box, setBox] = useState({ width: 0, height: 0 });
+
+    useLayoutEffect(() => {
+        const frame = frameRef.current;
+        const node = cardRef.current;
+        if (!frame || !node) return undefined;
+
+        const fit = () => {
+            const width = Math.max(node.offsetWidth, 1);
+            const height = Math.max(node.offsetHeight, 1);
+            const next = Math.min(1, frame.clientWidth / width);
+            const safe = Number.isFinite(next) && next > 0 ? next : 1;
+            setScale(safe);
+            setBox({ width: width * safe, height: height * safe });
+        };
+
+        fit();
+        const observer = new ResizeObserver(fit);
+        observer.observe(frame);
+        observer.observe(node);
+        window.addEventListener('resize', fit);
+        window.visualViewport?.addEventListener('resize', fit);
+        return () => {
+            observer.disconnect();
+            window.removeEventListener('resize', fit);
+            window.visualViewport?.removeEventListener('resize', fit);
+        };
+    }, [card?.template_key, size]);
+
+    return (
+        <div ref={frameRef} className="flex w-full min-w-0 justify-center overflow-hidden">
+            <div style={{ width: box.width || undefined, height: box.height || undefined }}>
+                <div
+                    ref={cardRef}
+                    className="origin-top-left"
+                    style={{ transform: `scale(${scale})`, width: 'max-content' }}
+                >
+                    <BusinessCardPreview card={card} size={size} />
+                </div>
             </div>
         </div>
     );
