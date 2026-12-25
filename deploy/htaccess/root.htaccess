@@ -1,0 +1,8 @@
+# RankwayAI — send every request into /public.
+# Canonical copy: deploy/htaccess/root.htaccess
+# Do not replace this file with a Laravel default.
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

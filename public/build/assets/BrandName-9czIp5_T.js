@@ -1,0 +1,1 @@
+import{j as n}from"./app-CWy18den.js";function r({className:a="",accentClassName:s="text-ink"}){return n.jsxs("span",{className:`font-brand font-semibold tracking-[-0.02em] ${a}`,children:["Rankway",n.jsx("span",{className:s,children:"AI"})]})}export{r as B};

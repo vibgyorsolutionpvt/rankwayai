@@ -50,6 +50,9 @@ rsync -avz --delete \
   --exclude-from="$EXCLUDES_FILE" \
   ./ "$TARGET"
 
+echo "==> restore .htaccess on server"
+ssh "${TARGET%%:*}" "cd ${TARGET#*:} && bash scripts/restore-htaccess.sh"
+
 echo ""
 echo "Done sync. On the server run:"
 echo "  cd <app-path> && bash scripts/hostinger-post-deploy.sh"

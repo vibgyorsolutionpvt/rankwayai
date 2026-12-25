@@ -1,9 +1,19 @@
+# RankwayAI — HTTPS, apex host, Laravel front controller.
+# Canonical copy: deploy/htaccess/public.htaccess
+# Do not replace this file with a Laravel default.
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
     </IfModule>
 
     RewriteEngine On
+
+    # Force HTTPS on the canonical host. Hostinger terminates SSL at the proxy.
+    RewriteCond %{HTTP_HOST} ^www\.rankwayai\.com$ [NC,OR]
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https
+    RewriteRule ^ https://rankwayai.com%{REQUEST_URI} [L,R=301]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .

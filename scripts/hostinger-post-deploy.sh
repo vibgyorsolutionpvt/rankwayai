@@ -21,6 +21,9 @@ mkdir -p storage/app/public \
   storage/logs \
   bootstrap/cache
 
+echo "==> restore .htaccess"
+bash "$ROOT/scripts/restore-htaccess.sh"
+
 echo "==> storage:link (safe if already linked)"
 php artisan storage:link
 
