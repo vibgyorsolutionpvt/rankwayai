@@ -1,0 +1,1 @@
+const n=t=>`rankway.activeWorkspace.${t}`;function r(t){if(!t||typeof window>"u")return null;try{const e=window.localStorage.getItem(n(t));return e&&e!=="0"?e:null}catch{return null}}function o(t,e){if(!(!t||!e||typeof window>"u"))try{window.localStorage.setItem(n(t),String(e))}catch{}}export{r,o as w};

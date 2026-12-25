@@ -266,6 +266,7 @@ Protected forever (see `scripts/deploy-excludes.txt`):
 | `.env` | production secrets |
 | `storage/app/public/` | uploaded media |
 | `public/storage` | symlink (recreated by post-deploy) |
+| `.htaccess` and `public/.htaccess` | restored from `deploy/htaccess/` after every deploy |
 
 ### Preferred — rsync from Mac
 
