@@ -4,7 +4,7 @@ import CreateWorkspaceModal from '@/Components/CreateWorkspaceModal';
 import Dropdown from '@/Components/Dropdown';
 import SocialConnectionAlertModal from '@/Components/SocialConnectionAlertModal';
 import { AppFeedback } from '@/Components/ToastProvider';
-import { readActiveWorkspaceId, writeActiveWorkspaceId } from '@/lib/activeWorkspaceStorage';
+import { asWorkspaceList, readActiveWorkspaceId, writeActiveWorkspaceId } from '@/lib/activeWorkspaceStorage';
 import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -552,7 +552,7 @@ export default function AuthenticatedLayout({ header, children }) {
     const page = usePage().props;
     const currentUrl = usePage().url || '';
     const user = page.auth.user;
-    const workspaces = page.workspaces || [];
+    const workspaces = asWorkspaceList(page.workspaces);
     const canCreateWorkspace = !!page.can_create_workspace;
     const activeWorkspace = page.activeWorkspace || null;
     const plan = page.plan || null;

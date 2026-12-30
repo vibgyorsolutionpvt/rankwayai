@@ -13,6 +13,10 @@ export function readActiveWorkspaceId(userId) {
     }
 }
 
+export function asWorkspaceList(value) {
+    return Array.isArray(value) ? value : [];
+}
+
 export function writeActiveWorkspaceId(userId, workspaceId) {
     if (!userId || !workspaceId || typeof window === 'undefined') {
         return;

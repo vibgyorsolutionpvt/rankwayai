@@ -3,8 +3,8 @@
  * Shape: { title, hindi: { what, how[], note? }, english: { what, how[], note? } }
  */
 
-function entry(title, hindi, english) {
-    return { title, hindi, english };
+function entry(title, hindi, english, links = null) {
+    return links ? { title, hindi, english, links } : { title, hindi, english };
 }
 
 export const SEO_HELP = {
@@ -419,7 +419,7 @@ export const HELP = {
             how: [
                 'कैटेगरी चुनें (Social / Messaging / RCS / SEO).',
                 'Configure दबाएँ → keys भरें → Enable on → Save.',
-                'हर कार्ड पर ⓘ से “keys कहाँ मिलेंगी” गाइड खोलें।',
+                'Email कार्ड पर Sign up / API key लिंक खोलें। ⓘ से पूरी गाइड पढ़ें।',
             ],
             note: 'Email/password यहाँ मत डालो। Client ID, Client secret, API key Google / Meta जैसे portals से आते हैं। Secrets encrypt रहते हैं।',
         },
@@ -428,7 +428,7 @@ export const HELP = {
             how: [
                 'Pick a category (Social / Messaging / RCS / SEO).',
                 'Click Configure → paste keys → Enable on → Save.',
-                'Use ⓘ on each card for “where to get keys” steps.',
+                'On email cards, open the Sign up / API key links. Use ⓘ for the full guide.',
             ],
             note: 'Do not put your login email/password here. Use Client ID, Client secret, and API keys from Google / Meta portals. Secrets stay encrypted.',
         },
@@ -645,23 +645,152 @@ export const PROVIDER_HELP = {
     smtp: entry(
         'Custom SMTP',
         {
-            what: 'अपने मेल सर्वर (Gmail app password, SES, Mailgun, company SMTP) से ईमेल भेजने की सेटिंग।',
+            what: 'अपने मेल सर्वर से ईमेल भेजने की सेटिंग। Gmail, Amazon SES, Mailgun, या company mailbox चलता है। यहाँ API key नहीं, SMTP username और password लगता है।',
             how: [
-                'Host, port, encryption (TLS/SSL), username, password भरें।',
-                'From email वही डालें जो SMTP allow करता हो।',
-                'Enable → Save।',
+                'Gmail: https://myaccount.google.com/apppasswords खोलें। 2-Step Verification चालू होनी चाहिए। App Password बनाएँ और वही Password में डालें।',
+                'Gmail host smtp.gmail.com, port 587, encryption TLS, username आपका पूरा Gmail पता।',
+                'Amazon SES: https://console.aws.amazon.com/ses/ पर SMTP credentials बनाएँ। Host और password वहीं से आते हैं।',
+                'Mailgun: https://app.mailgun.com पर domain जोड़ें, फिर Sending → Domain settings → SMTP credentials से username और password लें।',
+                'From email वही डालें जो उस SMTP अकाउंट से भेजने की अनुमति हो। Enable → Save।',
             ],
-            note: 'Gmail के लिए अक्सर App Password चाहिए, normal password नहीं।',
+            note: 'Gmail का normal login password मत डालें। App Password 16 अक्षर का होता है।',
         },
         {
-            what: 'SMTP settings to send email from your own mail server (Gmail app password, SES, Mailgun, etc.).',
+            what: 'SMTP settings for your own mail server: Gmail, Amazon SES, Mailgun, or a company mailbox. This card uses an SMTP username and password, not an API key.',
             how: [
-                'Enter host, port, encryption (TLS/SSL), username, and password.',
-                'Use a From email your SMTP provider allows.',
-                'Enable → Save.',
+                'Gmail: open https://myaccount.google.com/apppasswords. Turn on 2-Step Verification, create an App Password, and paste that as Password.',
+                'Gmail host is smtp.gmail.com, port 587, encryption TLS, username is the full Gmail address.',
+                'Amazon SES: create SMTP credentials at https://console.aws.amazon.com/ses/. Host and password come from that screen.',
+                'Mailgun: add a domain at https://app.mailgun.com, then copy SMTP username and password from Sending → Domain settings → SMTP credentials.',
+                'Use a From email that mailbox is allowed to send as. Enable → Save.',
             ],
-            note: 'Gmail usually needs an App Password, not your normal password.',
+            note: 'Do not paste a normal Gmail login password. An App Password is 16 characters.',
         },
+        [
+            { href: 'https://myaccount.google.com/apppasswords', en: 'Gmail App Password', hi: 'Gmail App Password' },
+            { href: 'https://console.aws.amazon.com/ses/', en: 'Amazon SES', hi: 'Amazon SES' },
+            { href: 'https://app.mailgun.com', en: 'Mailgun', hi: 'Mailgun' },
+        ],
+    ),
+    brevo: entry(
+        'Brevo Email',
+        {
+            what: 'Brevo से campaign ईमेल भेजने के लिए API key, verified sender email, और sender name चाहिए। Rankway SMTP key नहीं, API key इस्तेमाल करता है।',
+            how: [
+                'अकाउंट नहीं है तो https://onboarding.brevo.com/account/register पर free signup करें। ईमेल और फ़ोन verify करें।',
+                'Sender बनाएँ: https://app.brevo.com/senders → Add a sender। From name और From email डालें, फिर उस ईमेल पर आया कोड verify करें।',
+                'API key: https://app.brevo.com/settings/keys/api → Generate a new API key. नाम दें, Full या email भेजने वाली permission दें।',
+                'Key सिर्फ उसी समय दिखती है। कॉपी करके यहाँ API key में पेस्ट करें।',
+                'Verified sender email और Sender name वही डालें जो Brevo में verify है। Enable → Save।',
+            ],
+            note: 'SMTP key / Master Password मत डालें। IP block Activate तभी करें जब server IP whitelist में हो। पुरानी API key दोबारा कॉपी नहीं होती — खो जाए तो नई बनाएँ।',
+        },
+        {
+            what: 'Brevo campaigns need an API key, a verified sender email, and a sender name. Rankway uses the API key, not the SMTP key.',
+            how: [
+                'No account yet? Sign up free at https://onboarding.brevo.com/account/register and verify email and phone.',
+                'Create a sender at https://app.brevo.com/senders → Add a sender. Enter From name and From email, then verify the code sent to that address.',
+                'API key: open https://app.brevo.com/settings/keys/api → Generate a new API key. Name it and allow email sending.',
+                'The key is shown only once. Copy it and paste it into API key here.',
+                'Use the same verified sender email and sender name. Enable → Save.',
+            ],
+            note: 'Do not paste the SMTP key or Master Password. Activate IP blocking only after the sending server IP is whitelisted. An existing API key cannot be copied again — create a new one if it is lost.',
+        },
+        [
+            { href: 'https://onboarding.brevo.com/account/register', en: 'Sign up', hi: 'साइन अप' },
+            { href: 'https://app.brevo.com/settings/keys/api', en: 'API keys', hi: 'API keys' },
+            { href: 'https://app.brevo.com/senders', en: 'Senders', hi: 'Senders' },
+        ],
+    ),
+    resend: entry(
+        'Resend Email',
+        {
+            what: 'Resend से ईमेल भेजने के लिए API key और verified domain वाला sender email चाहिए। Sender name inbox में दिखने वाला नाम है।',
+            how: [
+                'अकाउंट नहीं है तो https://resend.com/signup पर signup करें।',
+                'Domain verify करें: https://resend.com/domains → Add Domain। DNS में DKIM और SPF records डालें, फिर Verify करें।',
+                'API key: https://resend.com/api-keys → Create API Key। Permission = Sending access। Key एक बार दिखती है, तुरंत कॉपी करें।',
+                'Verified sender email उसी verified domain का होना चाहिए, जैसे sales@yourdomain.com।',
+                'Sender name ब्रांड का नाम डालें। Enable → Save।',
+            ],
+            note: 'Resend में अलग से mailbox नहीं बनाना पड़ता। Domain verify होने के बाद उस domain का कोई भी पता From बन सकता है। API key दोबारा नहीं दिखती।',
+        },
+        {
+            what: 'Resend needs an API key and a sender email on a verified domain. Sender name is the name shown in the inbox.',
+            how: [
+                'No account yet? Sign up at https://resend.com/signup.',
+                'Verify a domain at https://resend.com/domains → Add Domain. Add the DKIM and SPF records, then click Verify.',
+                'API key: open https://resend.com/api-keys → Create API Key. Choose Sending access. The key is shown once — copy it immediately.',
+                'Verified sender email must be on that domain, for example sales@yourdomain.com.',
+                'Enter the brand as Sender name. Enable → Save.',
+            ],
+            note: 'Resend does not require a separate mailbox. After the domain is verified, any address on that domain can be the sender. The API key cannot be viewed again.',
+        },
+        [
+            { href: 'https://resend.com/signup', en: 'Sign up', hi: 'साइन अप' },
+            { href: 'https://resend.com/api-keys', en: 'API keys', hi: 'API keys' },
+            { href: 'https://resend.com/domains', en: 'Domains', hi: 'Domains' },
+        ],
+    ),
+    mailersend: entry(
+        'MailerSend Email',
+        {
+            what: 'MailerSend से ईमेल भेजने के लिए API token और verified domain वाला sender email चाहिए।',
+            how: [
+                'अकाउंट नहीं है तो https://accounts.mailersend.com/signup पर signup करें। ईमेल confirm करें। असली recipients पर भेजने से पहले account approval लग सकता है।',
+                'Domain जोड़ें: https://app.mailersend.com/domains → Add domain। DNS records डालकर verify करें।',
+                'API token: https://app.mailersend.com/developer-tools/api-tokens → Create new token। Email permission Full या Sending access दें।',
+                'Expiry ज़रूर सेट करें। खाली छोड़ने पर token 24 घंटे में expire हो जाता है। Token एक बार दिखता है।',
+                'Verified sender email उसी domain का डालें। Sender name ब्रांड का नाम। Enable → Save।',
+            ],
+            note: 'Token खो जाए या expire हो जाए तो नया बनाएँ। पुराना token दोबारा नहीं दिखता।',
+        },
+        {
+            what: 'MailerSend needs an API token and a sender email on a verified domain.',
+            how: [
+                'No account yet? Sign up at https://accounts.mailersend.com/signup and confirm the email. Sending to real recipients can require account approval.',
+                'Add a domain at https://app.mailersend.com/domains → Add domain. Paste the DNS records and verify.',
+                'API token: open https://app.mailersend.com/developer-tools/api-tokens → Create new token. Give Email Full or Sending access.',
+                'Set an expiry. If you leave it blank, the token expires in 24 hours. The token is shown once.',
+                'Use a sender email on that domain and the brand as Sender name. Enable → Save.',
+            ],
+            note: 'If the token is lost or expired, create a new one. The old token cannot be viewed again.',
+        },
+        [
+            { href: 'https://accounts.mailersend.com/signup', en: 'Sign up', hi: 'साइन अप' },
+            { href: 'https://app.mailersend.com/developer-tools/api-tokens', en: 'API tokens', hi: 'API tokens' },
+            { href: 'https://app.mailersend.com/domains', en: 'Domains', hi: 'Domains' },
+        ],
+    ),
+    sender: entry(
+        'Sender Email',
+        {
+            what: 'Sender.net से ईमेल भेजने के लिए API access token और verified domain वाला sender email चाहिए। Gmail या Yahoo पता sender नहीं बन सकता।',
+            how: [
+                'अकाउंट नहीं है तो https://auth.sender.net/register पर business ईमेल से free signup करें।',
+                'Domain verify करें: https://app.sender.net पर Account settings → Domains → Add domain। Ownership confirm करें, फिर SPF, DKIM, DMARC records डालें।',
+                'API token: https://app.sender.net/settings/tokens → Create API token। Validity = Forever चुनें। Token तुरंत कॉपी करें।',
+                'Verified sender email उसी verified domain का होना चाहिए, जैसे sales@yourdomain.com।',
+                'Sender name ब्रांड का नाम डालें। Enable → Save।',
+            ],
+            note: 'नया Sender अकाउंट review में जा सकता है। Suspended हो तो Sender support से reactivate करवाना पड़ता है। Token दोबारा नहीं दिखता।',
+        },
+        {
+            what: 'Sender.net needs an API access token and a sender email on a verified domain. Gmail or Yahoo addresses cannot be the sender.',
+            how: [
+                'No account yet? Sign up free with a business email at https://auth.sender.net/register.',
+                'Verify the domain in https://app.sender.net: Account settings → Domains → Add domain. Confirm ownership, then add the SPF, DKIM, and DMARC records.',
+                'API token: open https://app.sender.net/settings/tokens → Create API token. Choose Forever and copy the token immediately.',
+                'Verified sender email must be on that domain, for example sales@yourdomain.com.',
+                'Enter the brand as Sender name. Enable → Save.',
+            ],
+            note: 'A new Sender account can go into review. If it is suspended, Sender support has to reactivate it. The token cannot be viewed again.',
+        },
+        [
+            { href: 'https://auth.sender.net/register', en: 'Sign up', hi: 'साइन अप' },
+            { href: 'https://app.sender.net/settings/tokens', en: 'API tokens', hi: 'API tokens' },
+            { href: 'https://app.sender.net', en: 'Dashboard', hi: 'Dashboard' },
+        ],
     ),
     jio: entry(
         'Jio RCS',

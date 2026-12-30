@@ -62,8 +62,8 @@ class MediaLibraryTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Media/Index')
-                ->has('assets', 1)
-                ->where('assets.0.cdn_url', $asset->url())
+                ->has('assets.data', 1)
+                ->where('assets.data.0.cdn_url', $asset->url())
                 ->where('disk', 'public'));
 
         $this->actingAs($user)

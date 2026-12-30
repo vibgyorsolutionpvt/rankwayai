@@ -20,24 +20,43 @@ class QuotationController extends Controller
     public function index(Request $request, QuotationService $quotations): Response
     {
         $workspace = $this->workspace($request);
+        $q = trim((string) $request->query('q', ''));
+        $status = (string) $request->query('status', 'all');
+        if (! in_array($status, ['all', 'draft', 'sent', 'accepted', 'declined', 'expired'], true)) {
+            $status = 'all';
+        }
+
+        $quotations = $workspace->quotations()
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($builder) use ($q) {
+                    $builder
+                        ->where('title', 'like', '%'.$q.'%')
+                        ->orWhere('number', 'like', '%'.$q.'%')
+                        ->orWhere('customer_name', 'like', '%'.$q.'%')
+                        ->orWhere('destination', 'like', '%'.$q.'%');
+                });
+            })
+            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
+            ->latest('id')
+            ->paginate(20)
+            ->withQueryString()
+            ->through(fn (Quotation $item) => [
+                'id' => $item->id,
+                'number' => $item->number,
+                'title' => $item->title,
+                'status' => $item->status,
+                'customer_name' => $item->customer_name,
+                'destination' => $item->destination,
+                'total' => (float) $item->total,
+                'currency' => $item->currency,
+                'share_url' => $item->publicUrl(),
+                'updated_at' => $item->updated_at?->timezone(config('app.timezone'))->format('d M Y, g:i A'),
+            ]);
 
         return Inertia::render('Studio/Quotations/Index', [
             'workspace' => ['id' => $workspace->id, 'name' => $workspace->name],
-            'quotations' => $workspace->quotations()
-                ->latest('id')
-                ->get()
-                ->map(fn (Quotation $item) => [
-                    'id' => $item->id,
-                    'number' => $item->number,
-                    'title' => $item->title,
-                    'status' => $item->status,
-                    'customer_name' => $item->customer_name,
-                    'destination' => $item->destination,
-                    'total' => (float) $item->total,
-                    'currency' => $item->currency,
-                    'share_url' => $item->publicUrl(),
-                    'updated_at' => $item->updated_at?->timezone(config('app.timezone'))->format('d M Y, g:i A'),
-                ]),
+            'quotations' => $quotations,
+            'filters' => ['q' => $q, 'status' => $status],
             'leads' => CrmLead::query()
                 ->where('workspace_id', $workspace->id)
                 ->latest('id')

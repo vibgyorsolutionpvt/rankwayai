@@ -1,6 +1,33 @@
 import Modal from '@/Components/Modal';
 import { useState } from 'react';
 
+function HelpText({ text }) {
+    const parts = String(text).split(/(https?:\/\/[^\s]+)/g);
+
+    return parts.map((part, index) => {
+        if (!/^https?:\/\//.test(part)) {
+            return <span key={index}>{part}</span>;
+        }
+
+        const href = part.replace(/[),.;:]+$/, '');
+        const trailing = part.slice(href.length);
+
+        return (
+            <span key={index}>
+                <a
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-ink underline decoration-line underline-offset-2 hover:text-signal-strong"
+                >
+                    {href}
+                </a>
+                {trailing}
+            </span>
+        );
+    });
+}
+
 function InfoIcon({ className = 'h-3.5 w-3.5' }) {
     return (
         <svg
@@ -65,21 +92,45 @@ export function HelpGuidePanel({ help, title, hindi, english, showTitle = true, 
                     <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                         {lang === 'hi' ? 'ये क्या है' : 'What this is'}
                     </h4>
-                    <p className="mt-1.5 text-ink/90">{body.what}</p>
+                    <p className="mt-1.5 text-ink/90">
+                        <HelpText text={body.what} />
+                    </p>
                 </section>
+                {Array.isArray(help?.links) && help.links.length > 0 ? (
+                    <section>
+                        <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                            {lang === 'hi' ? 'लिंक' : 'Links'}
+                        </h4>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                            {help.links.map((link) => (
+                                <a
+                                    key={link.href}
+                                    href={link.href}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex h-8 items-center rounded-md border border-line bg-white px-2.5 text-xs font-semibold text-ink hover:bg-mist"
+                                >
+                                    {lang === 'hi' ? link.hi || link.en : link.en}
+                                </a>
+                            ))}
+                        </div>
+                    </section>
+                ) : null}
                 <section>
                     <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                         {lang === 'hi' ? 'कैसे इस्तेमाल करें' : 'How to use'}
                     </h4>
                     <ol className="mt-1.5 list-decimal space-y-1.5 pl-4 text-ink/90">
                         {body.how.map((step) => (
-                            <li key={step}>{step}</li>
+                            <li key={step}>
+                                <HelpText text={step} />
+                            </li>
                         ))}
                     </ol>
                 </section>
                 {body.note ? (
                     <p className="rounded-lg border border-line bg-mist/70 px-3 py-2.5 text-xs text-ink-muted">
-                        {body.note}
+                        <HelpText text={body.note} />
                     </p>
                 ) : null}
             </div>
@@ -115,7 +166,7 @@ export default function HelpGuide({ help, title, hindi, english, className = '' 
                 <InfoIcon />
             </button>
 
-            <Modal show={open} onClose={() => setOpen(false)} maxWidth="md">
+            <Modal show={open} onClose={() => setOpen(false)} maxWidth={help?.links?.length ? 'lg' : 'md'}>
                 <div className="relative">
                     <button
                         type="button"

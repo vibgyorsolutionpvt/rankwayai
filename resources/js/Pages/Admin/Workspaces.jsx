@@ -1,5 +1,6 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import InputLabel from '@/Components/InputLabel';
+import PaginationBar from '@/Components/PaginationBar';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import SelectMenu from '@/Components/SelectMenu';
@@ -8,16 +9,27 @@ import { Head, router } from '@inertiajs/react';
 
 export default function Workspaces({
     stats,
-    workspaces,
+    workspacePage,
     filters = {},
     plans = [],
     intervals = [],
     markets = [],
 }) {
+    const applyFilters = (next = {}) => {
+        router.get(
+            route('admin.workspaces'),
+            {
+                q: next.q ?? filters.q ?? '',
+                plan: next.plan ?? filters.plan ?? 'all',
+                status: next.status ?? filters.status ?? 'all',
+            },
+            { preserveState: true, replace: true },
+        );
+    };
+
     const search = (e) => {
         e.preventDefault();
-        const q = new FormData(e.target).get('q') || '';
-        router.get(route('admin.workspaces'), { q }, { preserveState: true, replace: true });
+        applyFilters({ q: new FormData(e.target).get('q') || '' });
     };
 
     const patchWorkspace = (id, data) => {
@@ -54,6 +66,35 @@ export default function Workspaces({
                         </div>
                         <SecondaryButton type="submit">Search</SecondaryButton>
                     </form>
+                    <div className="flex flex-wrap items-end gap-2">
+                        <div className="min-w-[9rem]">
+                            <InputLabel value="Plan" />
+                            <SelectMenu
+                                className="mt-1"
+                                value={filters.plan || 'all'}
+                                onChange={(plan) => applyFilters({ plan })}
+                                options={[
+                                    { value: 'all', label: 'All plans' },
+                                    ...plans.map((plan) => ({ value: plan, label: plan })),
+                                ]}
+                            />
+                        </div>
+                        <div className="min-w-[9rem]">
+                            <InputLabel value="Status" />
+                            <SelectMenu
+                                className="mt-1"
+                                value={filters.status || 'all'}
+                                onChange={(status) => applyFilters({ status })}
+                                options={[
+                                    { value: 'all', label: 'All statuses' },
+                                    { value: 'active', label: 'Active' },
+                                    { value: 'trialing', label: 'Trialing' },
+                                    { value: 'past_due', label: 'Past due' },
+                                    { value: 'canceled', label: 'Canceled' },
+                                ]}
+                            />
+                        </div>
+                    </div>
                     <p className="text-sm text-ink-muted">{stats.workspaces} workspaces total</p>
                 </section>
 
@@ -81,7 +122,7 @@ export default function Workspaces({
                                 </tr>
                             </thead>
                             <tbody>
-                                {workspaces.data.map((workspace) => (
+                                {workspacePage.data.map((workspace) => (
                                     <tr key={workspace.id} className="border-t border-line/70 align-top">
                                         <td className="px-4 py-3">
                                             <div className="font-semibold text-ink">
@@ -174,25 +215,7 @@ export default function Workspaces({
                             </tbody>
                         </table>
                     </div>
-                    {workspaces.links?.length > 3 ? (
-                        <div className="flex flex-wrap gap-2 border-t border-line/70 px-6 py-4">
-                            {workspaces.links.map((link, i) => (
-                                <button
-                                    key={i}
-                                    type="button"
-                                    disabled={!link.url}
-                                    onClick={() => link.url && router.get(link.url)}
-                                    className={
-                                        'rounded-md px-2.5 py-1 text-xs font-semibold ' +
-                                        (link.active
-                                            ? 'bg-ink text-white'
-                                            : 'border border-line text-ink-muted disabled:opacity-40')
-                                    }
-                                    dangerouslySetInnerHTML={{ __html: link.label }}
-                                />
-                            ))}
-                        </div>
-                    ) : null}
+                    <PaginationBar links={workspacePage.links} />
                 </section>
             </div>
         </AuthenticatedLayout>

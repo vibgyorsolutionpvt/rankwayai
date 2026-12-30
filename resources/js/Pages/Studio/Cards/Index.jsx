@@ -9,17 +9,32 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import SelectMenu from '@/Components/SelectMenu';
 import TextInput from '@/Components/TextInput';
 import Toggle from '@/Components/Toggle';
+import PaginationBar from '@/Components/PaginationBar';
+import SecondaryButton from '@/Components/SecondaryButton';
 import { confirmAsk } from '@/Components/ConfirmProvider';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
 export default function Index({
     workspace,
-    cards = [],
+    cards,
     templates = [],
     defaults = {},
     brandKits = [],
+    filters = {},
 }) {
+    const cardRows = Array.isArray(cards) ? cards : cards?.data || [];
+    const [query, setQuery] = useState(filters.q || '');
+    const applyFilters = (next = {}) => {
+        router.get(
+            route('studio.cards.index'),
+            {
+                q: next.q ?? query ?? '',
+                status: next.status ?? filters.status ?? 'all',
+            },
+            { preserveState: true, replace: true },
+        );
+    };
     const [photoPreview, setPhotoPreview] = useState(null);
     const [coverPreview, setCoverPreview] = useState(null);
     const [logoPreview, setLogoPreview] = useState(null);
@@ -388,19 +403,48 @@ export default function Index({
                 </form>
 
                 <section className="atlas-panel overflow-hidden">
-                    <div className="border-b border-line px-4 py-3">
-                        <h3 className="font-display text-base font-bold text-ink">Your cards</h3>
-                        <p className="mt-0.5 text-xs text-ink-muted">
-                            Edit, share, PDF, or download QR.
-                        </p>
+                    <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-4 py-3">
+                        <div>
+                            <h3 className="font-display text-base font-bold text-ink">Your cards</h3>
+                            <p className="mt-0.5 text-xs text-ink-muted">
+                                Edit, share, PDF, or download QR.
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap items-end gap-2">
+                            <form
+                                className="flex items-end gap-2"
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    applyFilters({ q: query });
+                                }}
+                            >
+                                <TextInput
+                                    value={query}
+                                    onChange={(e) => setQuery(e.target.value)}
+                                    placeholder="Search cards"
+                                    className="w-48"
+                                />
+                                <SecondaryButton type="submit">Search</SecondaryButton>
+                            </form>
+                            <SelectMenu
+                                className="w-40"
+                                value={filters.status || 'all'}
+                                onChange={(status) => applyFilters({ status })}
+                                options={[
+                                    { value: 'all', label: 'All statuses' },
+                                    { value: 'draft', label: 'Draft' },
+                                    { value: 'published', label: 'Published' },
+                                ]}
+                            />
+                        </div>
                     </div>
-                    {cards.length === 0 ? (
+                    {cardRows.length === 0 ? (
                         <p className="px-4 py-8 text-center text-sm text-ink-muted">
-                            No cards yet — create one above.
+                            No cards match these filters.
                         </p>
                     ) : (
                         <div className="divide-y divide-line">
-                            {cards.map((card) => {
+                            {cardRows.map((card) => {
                                 const cardId = String(card.id);
                                 return (
                                     <div
@@ -514,6 +558,7 @@ export default function Index({
                             })}
                         </div>
                     )}
+                    <PaginationBar links={cards?.links} />
                 </section>
                 </div>
             </div>

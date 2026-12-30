@@ -68,6 +68,14 @@ class PlatformAdminController extends Controller
     public function users(Request $request): Response
     {
         $q = trim((string) $request->query('q', ''));
+        $role = (string) $request->query('role', 'all');
+        $status = (string) $request->query('status', 'all');
+        if (! in_array($role, ['all', 'client', 'admin'], true)) {
+            $role = 'all';
+        }
+        if (! in_array($status, ['all', 'active', 'disabled'], true)) {
+            $status = 'all';
+        }
 
         $users = User::query()
             ->withCount('workspaces')
@@ -78,6 +86,10 @@ class PlatformAdminController extends Controller
                         ->orWhere('email', 'like', '%'.$q.'%');
                 });
             })
+            ->when($role === 'admin', fn ($query) => $query->where('is_superadmin', true))
+            ->when($role === 'client', fn ($query) => $query->where('is_superadmin', false))
+            ->when($status === 'active', fn ($query) => $query->where('is_active', true))
+            ->when($status === 'disabled', fn ($query) => $query->where('is_active', false))
             ->orderByDesc('is_superadmin')
             ->orderBy('name')
             ->paginate(30)
@@ -87,7 +99,7 @@ class PlatformAdminController extends Controller
         return Inertia::render('Admin/Users', [
             'stats' => $this->stats(),
             'users' => $users,
-            'filters' => ['q' => $q],
+            'filters' => ['q' => $q, 'role' => $role, 'status' => $status],
         ]);
     }
 
@@ -168,6 +180,14 @@ class PlatformAdminController extends Controller
     public function workspaces(Request $request): Response
     {
         $q = trim((string) $request->query('q', ''));
+        $plan = (string) $request->query('plan', 'all');
+        $status = (string) $request->query('status', 'all');
+        if ($plan !== 'all' && ! in_array($plan, PlanCatalog::planIds(), true)) {
+            $plan = 'all';
+        }
+        if (! in_array($status, ['all', 'active', 'trialing', 'past_due', 'canceled'], true)) {
+            $status = 'all';
+        }
 
         $workspaces = Workspace::query()
             ->with('subscription')
@@ -179,6 +199,8 @@ class PlatformAdminController extends Controller
                         ->orWhere('slug', 'like', '%'.$q.'%');
                 });
             })
+            ->when($plan !== 'all', fn ($query) => $query->whereHas('subscription', fn ($sub) => $sub->where('plan', $plan)))
+            ->when($status !== 'all', fn ($query) => $query->whereHas('subscription', fn ($sub) => $sub->where('status', $status)))
             ->orderBy('name')
             ->paginate(30)
             ->withQueryString()
@@ -186,8 +208,8 @@ class PlatformAdminController extends Controller
 
         return Inertia::render('Admin/Workspaces', [
             'stats' => $this->stats(),
-            'workspaces' => $workspaces,
-            'filters' => ['q' => $q],
+            'workspacePage' => $workspaces,
+            'filters' => ['q' => $q, 'plan' => $plan, 'status' => $status],
             'plans' => PlanCatalog::planIds(),
             'intervals' => PlanCatalog::intervals(),
             'markets' => [PlanCatalog::MARKET_IN, PlanCatalog::MARKET_GLOBAL],
@@ -254,14 +276,35 @@ class PlatformAdminController extends Controller
             ->with('success', 'Back to platform admin');
     }
 
-    public function billing(): Response
+    public function billing(Request $request): Response
     {
+        $q = trim((string) $request->query('q', ''));
+        $plan = (string) $request->query('plan', 'all');
+        $status = (string) $request->query('status', 'all');
+        $rechargeStatus = (string) $request->query('recharge_status', 'all');
+        if ($plan !== 'all' && ! in_array($plan, PlanCatalog::planIds(), true)) {
+            $plan = 'all';
+        }
+        if (! in_array($status, ['all', 'active', 'trialing', 'past_due', 'canceled'], true)) {
+            $status = 'all';
+        }
+        if (! in_array($rechargeStatus, ['all', 'pending', 'paid', 'failed'], true)) {
+            $rechargeStatus = 'all';
+        }
+
         $subscriptions = WorkspaceSubscription::query()
             ->with('workspace:id,name,slug')
+            ->when($q !== '', function ($query) use ($q) {
+                $query->whereHas('workspace', function ($workspace) use ($q) {
+                    $workspace->where('name', 'like', '%'.$q.'%')->orWhere('slug', 'like', '%'.$q.'%');
+                });
+            })
+            ->when($plan !== 'all', fn ($query) => $query->where('plan', $plan))
+            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->orderByDesc('updated_at')
-            ->limit(100)
-            ->get()
-            ->map(fn (WorkspaceSubscription $sub) => [
+            ->paginate(25, ['*'], 'subscriptions_page')
+            ->withQueryString()
+            ->through(fn (WorkspaceSubscription $sub) => [
                 'id' => $sub->id,
                 'workspace' => $sub->workspace?->name,
                 'slug' => $sub->workspace?->slug,
@@ -277,10 +320,14 @@ class PlatformAdminController extends Controller
 
         $recharges = CreditRecharge::query()
             ->with('workspace:id,name')
+            ->when($q !== '', function ($query) use ($q) {
+                $query->whereHas('workspace', fn ($workspace) => $workspace->where('name', 'like', '%'.$q.'%'));
+            })
+            ->when($rechargeStatus !== 'all', fn ($query) => $query->where('status', $rechargeStatus))
             ->orderByDesc('id')
-            ->limit(50)
-            ->get()
-            ->map(fn (CreditRecharge $row) => [
+            ->paginate(25, ['*'], 'recharges_page')
+            ->withQueryString()
+            ->through(fn (CreditRecharge $row) => [
                 'id' => $row->id,
                 'workspace' => $row->workspace?->name,
                 'credits' => $row->credits,
@@ -305,6 +352,13 @@ class PlatformAdminController extends Controller
             ],
             'subscriptions' => $subscriptions,
             'recharges' => $recharges,
+            'filters' => [
+                'q' => $q,
+                'plan' => $plan,
+                'status' => $status,
+                'recharge_status' => $rechargeStatus,
+            ],
+            'plans' => PlanCatalog::planIds(),
         ]);
     }
 
@@ -489,24 +543,59 @@ class PlatformAdminController extends Controller
         return back()->with('success', 'System contact settings saved');
     }
 
-    public function jobs(): Response
+    public function jobs(Request $request): Response
     {
-        $pending = DB::table('jobs')->orderByDesc('id')->limit(50)->get()->map(fn ($job) => [
-            'id' => $job->id,
-            'queue' => $job->queue,
-            'attempts' => $job->attempts,
-            'available_at' => date('Y-m-d H:i:s', $job->available_at),
-            'payload_summary' => $this->jobDisplayName($job->payload ?? ''),
-        ]);
+        $q = trim((string) $request->query('q', ''));
+        $queue = trim((string) $request->query('queue', 'all'));
+        if ($queue === '') {
+            $queue = 'all';
+        }
 
-        $failed = DB::table('failed_jobs')->orderByDesc('id')->limit(50)->get()->map(fn ($job) => [
-            'id' => $job->id,
-            'uuid' => $job->uuid,
-            'queue' => $job->queue,
-            'failed_at' => $job->failed_at,
-            'exception' => Str::limit((string) $job->exception, 280),
-            'payload_summary' => $this->jobDisplayName($job->payload ?? ''),
-        ]);
+        $pendingQuery = DB::table('jobs')->orderByDesc('id');
+        $failedQuery = DB::table('failed_jobs')->orderByDesc('id');
+
+        if ($q !== '') {
+            $pendingQuery->where('payload', 'like', '%'.$q.'%');
+            $failedQuery->where(function ($query) use ($q) {
+                $query->where('payload', 'like', '%'.$q.'%')
+                    ->orWhere('exception', 'like', '%'.$q.'%');
+            });
+        }
+        if ($queue !== 'all') {
+            $pendingQuery->where('queue', $queue);
+            $failedQuery->where('queue', $queue);
+        }
+
+        $pending = $pendingQuery
+            ->paginate(25, ['*'], 'pending_page')
+            ->withQueryString()
+            ->through(fn ($job) => [
+                'id' => $job->id,
+                'queue' => $job->queue,
+                'attempts' => $job->attempts,
+                'available_at' => date('Y-m-d H:i:s', $job->available_at),
+                'payload_summary' => $this->jobDisplayName($job->payload ?? ''),
+            ]);
+
+        $failed = $failedQuery
+            ->paginate(25, ['*'], 'failed_page')
+            ->withQueryString()
+            ->through(fn ($job) => [
+                'id' => $job->id,
+                'uuid' => $job->uuid,
+                'queue' => $job->queue,
+                'failed_at' => $job->failed_at,
+                'exception' => Str::limit((string) $job->exception, 280),
+                'payload_summary' => $this->jobDisplayName($job->payload ?? ''),
+            ]);
+
+        $queues = DB::table('jobs')->distinct()->pluck('queue')
+            ->merge(DB::table('failed_jobs')->distinct()->pluck('queue'))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
 
         return Inertia::render('Admin/Jobs', [
             'stats' => [
@@ -516,6 +605,8 @@ class PlatformAdminController extends Controller
             ],
             'pending' => $pending,
             'failed' => $failed,
+            'queues' => $queues,
+            'filters' => ['q' => $q, 'queue' => $queue],
         ]);
     }
 

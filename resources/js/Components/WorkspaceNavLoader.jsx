@@ -1,5 +1,6 @@
 import ApplicationLogo from '@/Components/ApplicationLogo';
 import PageSkeleton, { skeletonKindFromPath } from '@/Components/PageSkeleton';
+import { asWorkspaceList } from '@/lib/activeWorkspaceStorage';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -197,7 +198,7 @@ function classifyVisit(visit, workspaces = []) {
 export default function WorkspaceNavLoader() {
     const page = usePage().props;
     const activeWorkspace = page.activeWorkspace;
-    const workspaces = page.workspaces || [];
+    const workspaces = asWorkspaceList(page.workspaces);
 
     const [active, setActive] = useState(false);
     const [mode, setMode] = useState('nav');

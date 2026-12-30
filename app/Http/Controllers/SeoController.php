@@ -73,8 +73,38 @@ class SeoController extends Controller
 
         $site = $siteModel ? $this->sitePayload($siteModel, detailed: true) : null;
 
-        $issues = $siteModel
-            ? $siteModel->issues()->with('page:id,url,audit_meta')->latest()->limit(50)->get()->map(fn (SeoIssue $i) => [
+        $issueQ = trim((string) $request->query('issue_q', ''));
+        $issueSeverity = (string) $request->query('issue_severity', 'all');
+        if (! in_array($issueSeverity, ['all', 'critical', 'warning', 'info'], true)) {
+            $issueSeverity = 'all';
+        }
+        $taskQ = trim((string) $request->query('task_q', ''));
+        $taskPriority = (string) $request->query('task_priority', 'all');
+        if (! in_array($taskPriority, ['all', 'high', 'medium', 'low'], true)) {
+            $taskPriority = 'all';
+        }
+        $keywordQ = trim((string) $request->query('keyword_q', ''));
+        $keywordRank = (string) $request->query('keyword_rank', 'all');
+        if (! in_array($keywordRank, ['all', 'ranked', 'unranked'], true)) {
+            $keywordRank = 'all';
+        }
+
+        $issuesQuery = $siteModel
+            ? $siteModel->issues()->with('page:id,url,audit_meta')->where('status', 'open')
+            : null;
+        if ($issuesQuery && $issueQ !== '') {
+            $issuesQuery->where(function ($query) use ($issueQ) {
+                $query->where('message', 'like', '%'.$issueQ.'%')
+                    ->orWhere('code', 'like', '%'.$issueQ.'%')
+                    ->orWhere('suggestion', 'like', '%'.$issueQ.'%');
+            });
+        }
+        if ($issuesQuery && $issueSeverity !== 'all') {
+            $issuesQuery->where('severity', $issueSeverity);
+        }
+
+        $issues = $issuesQuery
+            ? $issuesQuery->latest()->paginate(20, ['*'], 'issues_page')->withQueryString()->through(fn (SeoIssue $i) => [
                 'id' => $i->id,
                 'severity' => $i->severity,
                 'code' => $i->code,
@@ -84,16 +114,22 @@ class SeoController extends Controller
                 'page_url' => $i->page?->url,
                 'asset_urls' => $this->issueAssetUrls($i),
             ])
-            : collect();
+            : ['data' => [], 'links' => [], 'total' => 0];
 
-        $openIssues = $issues->where('status', 'open');
         $tasks = $workspace->seoTasks()
             ->with(['issue.page:id,url,audit_meta'])
-            ->orderByRaw("CASE status WHEN 'open' THEN 0 ELSE 1 END")
+            ->where('status', 'open')
+            ->when($taskQ !== '', function ($query) use ($taskQ) {
+                $query->where(function ($builder) use ($taskQ) {
+                    $builder->where('title', 'like', '%'.$taskQ.'%')
+                        ->orWhere('description', 'like', '%'.$taskQ.'%');
+                });
+            })
+            ->when($taskPriority !== 'all', fn ($query) => $query->where('priority', $taskPriority))
             ->orderByRaw("CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END")
-            ->limit(40)
-            ->get()
-            ->map(fn (SeoTask $t) => [
+            ->paginate(12, ['*'], 'tasks_page')
+            ->withQueryString()
+            ->through(fn (SeoTask $t) => [
                 'id' => $t->id,
                 'title' => $t->title,
                 'description' => $t->description,
@@ -107,10 +143,20 @@ class SeoController extends Controller
 
         $keywords = $workspace->seoKeywords()
             ->with(['ranks' => fn ($q) => $q->latest('checked_at')->limit(7)])
+            ->when($keywordQ !== '', function ($query) use ($keywordQ) {
+                $query->where(function ($builder) use ($keywordQ) {
+                    $builder->where('keyword', 'like', '%'.$keywordQ.'%')
+                        ->orWhere('group_name', 'like', '%'.$keywordQ.'%')
+                        ->orWhere('location', 'like', '%'.$keywordQ.'%');
+                });
+            })
+            ->when($keywordRank === 'ranked', fn ($query) => $query->whereNotNull('position'))
+            ->when($keywordRank === 'unranked', fn ($query) => $query->whereNull('position'))
             ->orderByRaw('position is null')
             ->orderBy('position')
-            ->get()
-            ->map(fn (SeoKeyword $kw) => [
+            ->paginate(25, ['*'], 'keywords_page')
+            ->withQueryString()
+            ->through(fn (SeoKeyword $kw) => [
                 'id' => $kw->id,
                 'keyword' => $kw->keyword,
                 'group_name' => $kw->group_name,
@@ -135,13 +181,21 @@ class SeoController extends Controller
             ? $siteModel->pages()->latest()->limit(30)->get(['id', 'url', 'title', 'status_code', 'h1', 'word_count', 'has_schema', 'depth', 'inlink_count', 'outlink_count', 'is_orphan', 'render_mode'])
             : collect();
 
+        $localQ = trim((string) $request->query('local_q', ''));
         $localTargets = SeoLocalTarget::query()
             ->where('workspace_id', $workspace->id)
             ->with(['snapshots' => fn ($q) => $q->latest('checked_at')->limit(1)])
+            ->when($localQ !== '', function ($query) use ($localQ) {
+                $query->where(function ($builder) use ($localQ) {
+                    $builder->where('keyword', 'like', '%'.$localQ.'%')
+                        ->orWhere('location_name', 'like', '%'.$localQ.'%')
+                        ->orWhere('business_name', 'like', '%'.$localQ.'%');
+                });
+            })
             ->latest()
-            ->limit(20)
-            ->get()
-            ->map(fn (SeoLocalTarget $t) => [
+            ->paginate(15, ['*'], 'local_page')
+            ->withQueryString()
+            ->through(fn (SeoLocalTarget $t) => [
                 'id' => $t->id,
                 'keyword' => $t->keyword,
                 'location_name' => $t->location_name,
@@ -164,9 +218,18 @@ class SeoController extends Controller
             'sites' => $sites,
             'other_workspaces_with_sites' => $otherWorkspacesWithSites,
             'site' => $site,
-            'issues' => $issues->values(),
+            'issues' => $issues,
             'keywords' => $keywords,
             'tasks' => $tasks,
+            'listFilters' => [
+                'issue_q' => $issueQ,
+                'issue_severity' => $issueSeverity,
+                'task_q' => $taskQ,
+                'task_priority' => $taskPriority,
+                'keyword_q' => $keywordQ,
+                'keyword_rank' => $keywordRank,
+                'local_q' => $localQ,
+            ],
             'pages' => $pages,
             'suggestions' => $siteModel
                 ? SeoSuggestion::query()->where('seo_site_id', $siteModel->id)->where('status', 'open')->latest()->limit(10)->get()
@@ -190,10 +253,11 @@ class SeoController extends Controller
                 ]),
             'stats' => [
                 'sites' => $sites->count(),
-                'critical' => $openIssues->where('severity', 'critical')->count(),
-                'warnings' => $openIssues->where('severity', 'warning')->count(),
-                'open_tasks' => $tasks->where('status', 'open')->count(),
-                'keywords' => $keywords->count(),
+                'critical' => $siteModel ? $siteModel->issues()->where('status', 'open')->where('severity', 'critical')->count() : 0,
+                'warnings' => $siteModel ? $siteModel->issues()->where('status', 'open')->where('severity', 'warning')->count() : 0,
+                'open_tasks' => $workspace->seoTasks()->where('status', 'open')->count(),
+                'open_issues' => $siteModel ? $siteModel->issues()->where('status', 'open')->count() : 0,
+                'keywords' => $workspace->seoKeywords()->count(),
                 'pages' => $siteModel?->pages()->count() ?? 0,
             ],
             'providers' => [

@@ -2,6 +2,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import DateTimePicker from '@/Components/DateTimePicker';
 import HelpGuide, { HELP, SEO_HELP } from '@/Components/HelpGuide';
 import InputLabel from '@/Components/InputLabel';
+import PaginationBar from '@/Components/PaginationBar';
 import PanelTitle from '@/Components/PanelTitle';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
@@ -381,10 +382,11 @@ export default function Index({
     sites = [],
     other_workspaces_with_sites = [],
     site,
-    issues = [],
-    keywords = [],
-    tasks = [],
+    issues,
+    keywords,
+    tasks,
     pages = [],
+    listFilters = {},
     suggestions = [],
     competitors = [],
     reports = [],
@@ -392,7 +394,7 @@ export default function Index({
     providers = {},
     plan = null,
     backlinks = { summary: null, items: [] },
-    local_targets = [],
+    local_targets,
     google_business = { configured: false, connected: false, locations: [], profile: null, reviews: [], error: null },
     architecture = { nodes: [], edges: [] },
     pagespeed_quota = null,
@@ -530,12 +532,28 @@ export default function Index({
     });
     const gbpPostForm = useForm({ summary: '' });
     const [reviewReply, setReviewReply] = useState({});
-    const openTasks = useMemo(() => tasks.filter((t) => t.status === 'open').slice(0, 12), [tasks]);
-    const openIssues = useMemo(
-        () => issues.filter((i) => i.status === 'open' || !i.status),
-        [issues],
-    );
-    const criticalCount = openIssues.filter((i) => i.severity === 'critical').length;
+    const issueRows = Array.isArray(issues) ? issues : issues?.data || [];
+    const taskRows = Array.isArray(tasks) ? tasks : tasks?.data || [];
+    const keywordRows = Array.isArray(keywords) ? keywords : keywords?.data || [];
+    const localRows = Array.isArray(local_targets) ? local_targets : local_targets?.data || [];
+    const openTasks = taskRows;
+    const openIssues = issueRows;
+    const criticalCount = stats?.critical ?? openIssues.filter((i) => i.severity === 'critical').length;
+    const applyListFilters = (next = {}) => {
+        const params = new URLSearchParams(window.location.search);
+        const payload = {
+            site: site?.id || params.get('site') || undefined,
+            tab: tab || params.get('tab') || undefined,
+            issue_q: next.issue_q ?? listFilters.issue_q ?? '',
+            issue_severity: next.issue_severity ?? listFilters.issue_severity ?? 'all',
+            task_q: next.task_q ?? listFilters.task_q ?? '',
+            task_priority: next.task_priority ?? listFilters.task_priority ?? 'all',
+            keyword_q: next.keyword_q ?? listFilters.keyword_q ?? '',
+            keyword_rank: next.keyword_rank ?? listFilters.keyword_rank ?? 'all',
+            local_q: next.local_q ?? listFilters.local_q ?? '',
+        };
+        router.get(route('seo.index'), payload, { preserveState: true, replace: true });
+    };
 
     const switchSite = (id) => {
         router.get(route('seo.index'), { site: id }, { preserveState: true, replace: true });
@@ -759,7 +777,7 @@ export default function Index({
                                     <div className="min-w-[72px] rounded-lg bg-mist px-3 py-2">
                                         <div className="text-[11px] font-medium text-ink-muted">To-dos</div>
                                         <div className="mt-0.5 text-lg font-semibold tabular-nums text-ink">
-                                            {openTasks.length}
+                                            {stats?.open_tasks ?? openTasks.length}
                                         </div>
                                     </div>
                                     <div className="min-w-[72px] rounded-lg bg-mist px-3 py-2">
@@ -971,9 +989,9 @@ export default function Index({
                                     className={`app-tab ${tab === t.id ? 'app-tab-active' : ''}`}
                                 >
                                     {t.label}
-                                    {t.id === 'fix' && openIssues.length > 0 ? (
+                                    {t.id === 'fix' && (stats?.open_issues ?? openIssues.length) > 0 ? (
                                         <span className="ml-1.5 inline-flex min-w-[1.15rem] justify-center rounded-full bg-rose-100 px-1 text-[10px] font-bold text-rose-700">
-                                            {openIssues.length}
+                                            {stats?.open_issues ?? openIssues.length}
                                         </span>
                                     ) : null}
                                     {t.id === 'rank' && rankway?.result?.rankway_score != null ? (
@@ -1476,6 +1494,36 @@ export default function Index({
                                             ) : null
                                         }
                                     />
+                                    <div className="flex flex-wrap items-end gap-2 border-b border-line px-4 py-3">
+                                        <form
+                                            className="flex items-end gap-2"
+                                            onSubmit={(e) => {
+                                                e.preventDefault();
+                                                applyListFilters({
+                                                    issue_q: new FormData(e.target).get('issue_q') || '',
+                                                });
+                                            }}
+                                        >
+                                            <TextInput
+                                                name="issue_q"
+                                                defaultValue={listFilters.issue_q || ''}
+                                                placeholder="Search issues"
+                                                className="w-44"
+                                            />
+                                            <SecondaryButton type="submit">Search</SecondaryButton>
+                                        </form>
+                                        <SelectMenu
+                                            className="w-36"
+                                            value={listFilters.issue_severity || 'all'}
+                                            onChange={(issue_severity) => applyListFilters({ issue_severity })}
+                                            options={[
+                                                { value: 'all', label: 'All severity' },
+                                                { value: 'critical', label: 'Critical' },
+                                                { value: 'warning', label: 'Warning' },
+                                                { value: 'info', label: 'Info' },
+                                            ]}
+                                        />
+                                    </div>
                                     <ul className="max-h-[28rem] divide-y divide-line overflow-y-auto">
                                         {openIssues.length === 0 ? (
                                             <li className="px-4 py-10 text-center text-sm text-emerald-700">
@@ -1526,6 +1574,7 @@ export default function Index({
                                             ))
                                         )}
                                     </ul>
+                                    <PaginationBar links={issues?.links} />
                                 </section>
 
                                 <div className="space-y-4">
@@ -1549,6 +1598,36 @@ export default function Index({
                                                 ) : null
                                             }
                                         />
+                                        <div className="flex flex-wrap items-end gap-2 border-b border-line px-4 py-3">
+                                            <form
+                                                className="flex items-end gap-2"
+                                                onSubmit={(e) => {
+                                                    e.preventDefault();
+                                                    applyListFilters({
+                                                        task_q: new FormData(e.target).get('task_q') || '',
+                                                    });
+                                                }}
+                                            >
+                                                <TextInput
+                                                    name="task_q"
+                                                    defaultValue={listFilters.task_q || ''}
+                                                    placeholder="Search to-dos"
+                                                    className="w-40"
+                                                />
+                                                <SecondaryButton type="submit">Search</SecondaryButton>
+                                            </form>
+                                            <SelectMenu
+                                                className="w-32"
+                                                value={listFilters.task_priority || 'all'}
+                                                onChange={(task_priority) => applyListFilters({ task_priority })}
+                                                options={[
+                                                    { value: 'all', label: 'All priority' },
+                                                    { value: 'high', label: 'High' },
+                                                    { value: 'medium', label: 'Medium' },
+                                                    { value: 'low', label: 'Low' },
+                                                ]}
+                                            />
+                                        </div>
                                         <ul className="max-h-72 divide-y divide-line overflow-y-auto">
                                             {openTasks.length === 0 ? (
                                                 <li className="px-4 py-8 text-center text-sm text-ink-muted">
@@ -1587,6 +1666,7 @@ export default function Index({
                                                 ))
                                             )}
                                         </ul>
+                                        <PaginationBar links={tasks?.links} />
                                     </section>
 
                                     {suggestions.length > 0 ? (
@@ -2182,6 +2262,35 @@ export default function Index({
                                     </form>
                                 ) : null}
 
+                                <div className="flex flex-wrap items-end gap-2 border-b border-line px-4 py-3">
+                                    <form
+                                        className="flex items-end gap-2"
+                                        onSubmit={(e) => {
+                                            e.preventDefault();
+                                            applyListFilters({
+                                                keyword_q: new FormData(e.target).get('keyword_q') || '',
+                                            });
+                                        }}
+                                    >
+                                        <TextInput
+                                            name="keyword_q"
+                                            defaultValue={listFilters.keyword_q || ''}
+                                            placeholder="Search keywords"
+                                            className="w-48"
+                                        />
+                                        <SecondaryButton type="submit">Search</SecondaryButton>
+                                    </form>
+                                    <SelectMenu
+                                        className="w-36"
+                                        value={listFilters.keyword_rank || 'all'}
+                                        onChange={(keyword_rank) => applyListFilters({ keyword_rank })}
+                                        options={[
+                                            { value: 'all', label: 'All ranks' },
+                                            { value: 'ranked', label: 'Ranked' },
+                                            { value: 'unranked', label: 'Unranked' },
+                                        ]}
+                                    />
+                                </div>
                                 <div className="overflow-x-auto">
                                     <table className="min-w-full text-left text-sm">
                                         <thead className="bg-mist/80 text-[11px] uppercase text-ink-muted">
@@ -2196,17 +2305,17 @@ export default function Index({
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-line">
-                                            {keywords.length === 0 ? (
+                                            {keywordRows.length === 0 ? (
                                                 <tr>
                                                     <td
                                                         colSpan={7}
                                                         className="px-4 py-10 text-center text-ink-muted"
                                                     >
-                                                        No keywords yet.
+                                                        No keywords match these filters.
                                                     </td>
                                                 </tr>
                                             ) : (
-                                                keywords.map((kw) => (
+                                                keywordRows.map((kw) => (
                                                     <tr key={kw.id}>
                                                         <td className="px-4 py-2.5 font-semibold text-ink">
                                                             {kw.keyword}
@@ -2243,6 +2352,7 @@ export default function Index({
                                         </tbody>
                                     </table>
                                 </div>
+                                <PaginationBar links={keywords?.links} />
 
                                 <div className="border-t border-line p-4">
                                     <form
@@ -2840,13 +2950,30 @@ export default function Index({
                                             Track this search
                                         </PrimaryButton>
                                     </form>
+                                    <form
+                                        className="flex flex-wrap items-end gap-2 border-b border-line px-4 py-3"
+                                        onSubmit={(e) => {
+                                            e.preventDefault();
+                                            applyListFilters({
+                                                local_q: new FormData(e.target).get('local_q') || '',
+                                            });
+                                        }}
+                                    >
+                                        <TextInput
+                                            name="local_q"
+                                            defaultValue={listFilters.local_q || ''}
+                                            placeholder="Search local keywords"
+                                            className="w-48"
+                                        />
+                                        <SecondaryButton type="submit">Search</SecondaryButton>
+                                    </form>
                                     <ul className="max-h-64 divide-y divide-line overflow-y-auto">
-                                        {local_targets.length === 0 ? (
+                                        {localRows.length === 0 ? (
                                             <li className="px-4 py-8 text-center text-sm text-ink-muted">
-                                                No searches yet. Add a keyword and city to see your Maps position.
+                                                No searches match these filters.
                                             </li>
                                         ) : (
-                                            local_targets.map((t) => (
+                                            localRows.map((t) => (
                                                 <li
                                                     key={t.id}
                                                     className="flex items-center justify-between gap-2 px-4 py-2.5"
@@ -2877,6 +3004,7 @@ export default function Index({
                                             ))
                                         )}
                                     </ul>
+                                    <PaginationBar links={local_targets?.links} />
                                 </section>
                                 </div>
                             </div>

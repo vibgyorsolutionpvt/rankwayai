@@ -22,6 +22,10 @@ class MediaLibraryController extends Controller
         $currentFolder = trim((string) $request->query('folder', ''));
         $search = trim((string) $request->query('q', ''));
         $tag = trim((string) $request->query('tag', ''));
+        $type = trim((string) $request->query('type', 'all'));
+        if (! in_array($type, ['all', 'image', 'video', 'other'], true)) {
+            $type = 'all';
+        }
 
         $folderStats = $workspace->mediaAssets()
             ->selectRaw("COALESCE(NULLIF(folder, ''), 'Unsorted') as name, COUNT(*) as count")
@@ -66,7 +70,24 @@ class MediaLibraryController extends Controller
             });
         }
 
-        $assets = $query->get()->map->toLibraryArray();
+        if ($type === 'image') {
+            $query->where('mime_type', 'like', 'image/%');
+        } elseif ($type === 'video') {
+            $query->where('mime_type', 'like', 'video/%');
+        } elseif ($type === 'other') {
+            $query->where(function ($builder) {
+                $builder
+                    ->whereNull('mime_type')
+                    ->orWhere(function ($inner) {
+                        $inner->where('mime_type', 'not like', 'image/%')
+                            ->where('mime_type', 'not like', 'video/%');
+                    });
+            });
+        }
+
+        $assets = $query->paginate(36)->withQueryString()->through(
+            fn (MediaAsset $asset) => $asset->toLibraryArray()
+        );
 
         $folders = collect($folderStats)->pluck('name')->values()->all();
 
@@ -89,6 +110,7 @@ class MediaLibraryController extends Controller
                 'q' => $search,
                 'folder' => $currentFolder,
                 'tag' => $tag,
+                'type' => $type,
             ],
             'disk' => config('media.disk'),
         ]);

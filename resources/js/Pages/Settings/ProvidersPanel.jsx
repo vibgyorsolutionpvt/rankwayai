@@ -195,6 +195,21 @@ function ProviderCard({ item, editing, onEdit, onCancel, onSaved }) {
                         ) : null}
                     </div>
                     <p className="mt-0.5 text-sm text-ink-muted">{item.blurb}</p>
+                    {PROVIDER_HELP[item.provider]?.links?.length ? (
+                        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                            {PROVIDER_HELP[item.provider].links.map((link) => (
+                                <a
+                                    key={link.href}
+                                    href={link.href}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-xs font-semibold text-ink underline decoration-line underline-offset-2 hover:text-signal-strong"
+                                >
+                                    {link.en}
+                                </a>
+                            ))}
+                        </div>
+                    ) : null}
                     {item.redirect_uri ? (
                         <div className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-950">
                             <div className="font-semibold">Google Authorized redirect URI</div>

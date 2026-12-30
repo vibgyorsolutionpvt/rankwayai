@@ -4,6 +4,7 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import SelectMenu from '@/Components/SelectMenu';
 import TextInput from '@/Components/TextInput';
+import PaginationBar from '@/Components/PaginationBar';
 import { Head, router } from '@inertiajs/react';
 import { confirmAsk } from '@/Components/ConfirmProvider';
 import { toast } from '@/Components/ToastProvider';
@@ -325,7 +326,7 @@ export default function Index({
     const [uploading, setUploading] = useState(false);
     const [compressing, setCompressing] = useState(false);
     const [search, setSearch] = useState(filters?.q || '');
-    const [typeFilter, setTypeFilter] = useState('all');
+    const typeFilter = filters?.type || 'all';
     const [selectedId, setSelectedId] = useState(null);
     const [dragging, setDragging] = useState(false);
     const [previewUrls, setPreviewUrls] = useState([]);
@@ -345,21 +346,10 @@ export default function Index({
         return stats.filter((f) => f.name && f.name !== 'Unsorted');
     }, [folderStats]);
 
-    const assetRows = useMemo(() => {
-        const rows = Array.isArray(assets) ? assets : assets?.data || [];
-        if (typeFilter === 'image') {
-            return rows.filter((a) => a.mime_type?.startsWith('image/'));
-        }
-        if (typeFilter === 'video') {
-            return rows.filter((a) => a.mime_type?.startsWith('video/'));
-        }
-        if (typeFilter === 'other') {
-            return rows.filter(
-                (a) => !a.mime_type?.startsWith('image/') && !a.mime_type?.startsWith('video/'),
-            );
-        }
-        return rows;
-    }, [assets, typeFilter]);
+    const assetRows = useMemo(
+        () => (Array.isArray(assets) ? assets : assets?.data || []),
+        [assets],
+    );
 
     const selected = useMemo(
         () => assetRows.find((a) => a.id === selectedId) || null,
@@ -398,10 +388,12 @@ export default function Index({
         const q = String(next.q ?? search ?? '').trim();
         const folder = String(next.folder ?? filters?.folder ?? '').trim();
         const tag = String(next.tag ?? filters?.tag ?? '').trim();
+        const type = String(next.type ?? filters?.type ?? 'all').trim();
         const params = {};
         if (folder) params.folder = folder;
         if (q) params.q = q;
         if (tag) params.tag = tag;
+        if (type && type !== 'all') params.type = type;
         return params;
     };
 
@@ -983,7 +975,7 @@ export default function Index({
                                     <SelectMenu
                                         className="w-40"
                                         value={typeFilter}
-                                        onChange={setTypeFilter}
+                                        onChange={(type) => applyFilters({ type })}
                                         options={[
                                             { value: 'all', label: 'All types' },
                                             { value: 'image', label: 'Images' },
@@ -1143,10 +1135,11 @@ export default function Index({
                                 <div className="border-t border-line px-4 py-3">
                                     <span className="text-sm text-ink-muted">
                                         {atRoot && !isSearching
-                                            ? `${visibleFolders.length} folder${visibleFolders.length === 1 ? '' : 's'} · ${assetRows.length} file${assetRows.length === 1 ? '' : 's'}`
-                                            : `${assetRows.length} file${assetRows.length === 1 ? '' : 's'}`}
+                                            ? `${visibleFolders.length} folder${visibleFolders.length === 1 ? '' : 's'} · ${assets?.total ?? assetRows.length} file${(assets?.total ?? assetRows.length) === 1 ? '' : 's'}`
+                                            : `${assets?.total ?? assetRows.length} file${(assets?.total ?? assetRows.length) === 1 ? '' : 's'}`}
                                     </span>
                                 </div>
+                                <PaginationBar links={assets?.links} />
                             </div>
 
                             {selected ? (
