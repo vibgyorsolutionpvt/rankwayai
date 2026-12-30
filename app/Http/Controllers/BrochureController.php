@@ -21,13 +21,31 @@ class BrochureController extends Controller
     public function index(Request $request, BrochureService $brochures): Response
     {
         $workspace = $this->workspace($request);
+        $q = trim((string) $request->query('q', ''));
+        $status = (string) $request->query('status', 'all');
+        if (! in_array($status, ['all', 'draft', 'published'], true)) {
+            $status = 'all';
+        }
+
+        $items = $workspace->brochures()
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($builder) use ($q) {
+                    $builder
+                        ->where('title', 'like', '%'.$q.'%')
+                        ->orWhere('headline', 'like', '%'.$q.'%')
+                        ->orWhere('subheadline', 'like', '%'.$q.'%');
+                });
+            })
+            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
+            ->latest('id')
+            ->paginate(20)
+            ->withQueryString()
+            ->through(fn (Brochure $item) => $brochures->present($item));
 
         return Inertia::render('Studio/Brochures/Index', [
             'workspace' => ['id' => $workspace->id, 'name' => $workspace->name],
-            'brochures' => $workspace->brochures()
-                ->latest('id')
-                ->get()
-                ->map(fn (Brochure $item) => $brochures->present($item)),
+            'brochures' => $items,
+            'filters' => ['q' => $q, 'status' => $status],
             'templates' => BrochureTemplates::options(),
             'defaults' => [
                 'headline' => $workspace->name,

@@ -105,7 +105,29 @@ class PlatformAdminTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.workspaces'))
             ->assertOk()
-            ->assertInertia(fn ($page) => $page->component('Admin/Workspaces'));
+            ->assertInertia(fn ($page) => $page
+                ->component('Admin/Workspaces')
+                ->has('workspacePage.data')
+                ->has('workspaces'));
+
+        $this->actingAs($admin)
+            ->get(route('admin.jobs', ['q' => 'SyncSocial', 'queue' => 'default']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Admin/Jobs')
+                ->has('pending.data')
+                ->has('failed.data')
+                ->where('filters.q', 'SyncSocial')
+                ->where('filters.queue', 'default'));
+
+        $this->actingAs($admin)
+            ->get(route('admin.billing', ['plan' => 'free']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Admin/Billing')
+                ->has('subscriptions.data')
+                ->has('recharges.data')
+                ->where('filters.plan', 'free'));
 
         $this->actingAs($admin)
             ->patch(route('admin.workspaces.update', $workspace), [

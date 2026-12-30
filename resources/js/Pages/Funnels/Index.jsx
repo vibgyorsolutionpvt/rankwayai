@@ -2,12 +2,28 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import ColorPicker from '@/Components/ColorPicker';
 import HelpGuide, { HELP } from '@/Components/HelpGuide';
 import InputLabel from '@/Components/InputLabel';
+import PaginationBar from '@/Components/PaginationBar';
 import PrimaryButton from '@/Components/PrimaryButton';
+import SecondaryButton from '@/Components/SecondaryButton';
+import SelectMenu from '@/Components/SelectMenu';
 import TextInput from '@/Components/TextInput';
 import { Head, router, useForm } from '@inertiajs/react';
 import { confirmAsk } from '@/Components/ConfirmProvider';
+import { useState } from 'react';
 
-export default function Index({ workspace, funnels = [] }) {
+export default function Index({ workspace, funnels, filters = {} }) {
+    const funnelRows = Array.isArray(funnels) ? funnels : funnels?.data || [];
+    const [query, setQuery] = useState(filters.q || '');
+    const applyFilters = (next = {}) => {
+        router.get(
+            route('funnels.index'),
+            {
+                q: next.q ?? query ?? '',
+                status: next.status ?? filters.status ?? 'all',
+            },
+            { preserveState: true, replace: true },
+        );
+    };
     const form = useForm({
         name: '',
         headline: '',
@@ -104,14 +120,41 @@ export default function Index({ workspace, funnels = [] }) {
                 </form>
 
                     <div className="atlas-panel overflow-hidden">
-                        <div className="border-b border-line px-4 py-2.5 text-sm font-semibold text-ink">
-                            Your funnels
+                        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-4 py-2.5">
+                            <div className="text-sm font-semibold text-ink">Your funnels</div>
+                            <div className="flex flex-wrap items-end gap-2">
+                                <form
+                                    className="flex items-end gap-2"
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        applyFilters({ q: query });
+                                    }}
+                                >
+                                    <TextInput
+                                        value={query}
+                                        onChange={(e) => setQuery(e.target.value)}
+                                        placeholder="Search funnels"
+                                        className="w-44"
+                                    />
+                                    <SecondaryButton type="submit">Search</SecondaryButton>
+                                </form>
+                                <SelectMenu
+                                    className="w-40"
+                                    value={filters.status || 'all'}
+                                    onChange={(status) => applyFilters({ status })}
+                                    options={[
+                                        { value: 'all', label: 'All statuses' },
+                                        { value: 'draft', label: 'Draft' },
+                                        { value: 'published', label: 'Published' },
+                                    ]}
+                                />
+                            </div>
                         </div>
                         <ul className="divide-y divide-line">
-                            {funnels.length === 0 ? (
-                                <li className="px-4 py-8 text-sm text-ink-muted">No funnels yet.</li>
+                            {funnelRows.length === 0 ? (
+                                <li className="px-4 py-8 text-sm text-ink-muted">No funnels match these filters.</li>
                             ) : (
-                                funnels.map((f) => (
+                                funnelRows.map((f) => (
                                     <li key={f.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                                         <div>
                                             <div className="font-semibold text-ink">{f.name}</div>
@@ -165,6 +208,7 @@ export default function Index({ workspace, funnels = [] }) {
                                 ))
                             )}
                         </ul>
+                        <PaginationBar links={funnels?.links} />
                     </div>
                 </div>
         </AuthenticatedLayout>

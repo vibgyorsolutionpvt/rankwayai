@@ -4,16 +4,32 @@ import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SelectMenu from '@/Components/SelectMenu';
 import TextInput from '@/Components/TextInput';
+import PaginationBar from '@/Components/PaginationBar';
+import SecondaryButton from '@/Components/SecondaryButton';
 import { confirmAsk } from '@/Components/ConfirmProvider';
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 
 export default function Index({
     workspace,
-    brochures = [],
+    brochures,
     templates = [],
     defaults = {},
     brandKits = [],
+    filters = {},
 }) {
+    const brochureRows = Array.isArray(brochures) ? brochures : brochures?.data || [];
+    const [query, setQuery] = useState(filters.q || '');
+    const applyFilters = (next = {}) => {
+        router.get(
+            route('studio.brochures.index'),
+            {
+                q: next.q ?? query ?? '',
+                status: next.status ?? filters.status ?? 'all',
+            },
+            { preserveState: true, replace: true },
+        );
+    };
     const form = useForm({
         title: 'Company brochure',
         template_key: templates[0]?.value || 'agency',
@@ -98,16 +114,43 @@ export default function Index({
                 </form>
 
                 <section className="atlas-panel overflow-hidden">
-                    <div className="border-b border-line px-4 py-3">
+                    <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-4 py-3">
                         <h3 className="font-display text-base font-bold text-ink">Your brochures</h3>
+                        <div className="flex flex-wrap items-end gap-2">
+                            <form
+                                className="flex items-end gap-2"
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    applyFilters({ q: query });
+                                }}
+                            >
+                                <TextInput
+                                    value={query}
+                                    onChange={(e) => setQuery(e.target.value)}
+                                    placeholder="Search brochures"
+                                    className="w-48"
+                                />
+                                <SecondaryButton type="submit">Search</SecondaryButton>
+                            </form>
+                            <SelectMenu
+                                className="w-40"
+                                value={filters.status || 'all'}
+                                onChange={(status) => applyFilters({ status })}
+                                options={[
+                                    { value: 'all', label: 'All statuses' },
+                                    { value: 'draft', label: 'Draft' },
+                                    { value: 'published', label: 'Published' },
+                                ]}
+                            />
+                        </div>
                     </div>
-                    {brochures.length === 0 ? (
+                    {brochureRows.length === 0 ? (
                         <p className="px-4 py-8 text-center text-sm text-ink-muted">
-                            No brochures yet.
+                            No brochures match these filters.
                         </p>
                     ) : (
                         <div className="divide-y divide-line">
-                            {brochures.map((item) => (
+                            {brochureRows.map((item) => (
                                 <div
                                     key={item.id}
                                     className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
@@ -182,6 +225,7 @@ export default function Index({
                             ))}
                         </div>
                     )}
+                    <PaginationBar links={brochures?.links} />
                 </section>
                 </div>
             </div>

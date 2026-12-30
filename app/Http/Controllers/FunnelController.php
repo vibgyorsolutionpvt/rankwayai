@@ -20,12 +20,31 @@ class FunnelController extends Controller
     {
         $workspace = $this->workspace($request);
 
+        $q = trim((string) $request->query('q', ''));
+        $status = (string) $request->query('status', 'all');
+        if (! in_array($status, ['all', 'draft', 'published'], true)) {
+            $status = 'all';
+        }
+
+        $funnels = Funnel::query()
+            ->where('workspace_id', $workspace->id)
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($builder) use ($q) {
+                    $builder
+                        ->where('name', 'like', '%'.$q.'%')
+                        ->orWhere('headline', 'like', '%'.$q.'%')
+                        ->orWhere('slug', 'like', '%'.$q.'%');
+                });
+            })
+            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
+            ->latest()
+            ->paginate(20)
+            ->withQueryString();
+
         return Inertia::render('Funnels/Index', [
             'workspace' => ['id' => $workspace->id, 'name' => $workspace->name],
-            'funnels' => Funnel::query()
-                ->where('workspace_id', $workspace->id)
-                ->latest()
-                ->get(),
+            'funnels' => $funnels,
+            'filters' => ['q' => $q, 'status' => $status],
         ]);
     }
 

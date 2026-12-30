@@ -31,12 +31,38 @@ class ChannelsController extends Controller
         $brand = $workspace->resolveBrandKit();
         $plan = $plans->summary($workspace);
         $emailOnly = $request->routeIs('email.index');
+        $q = trim((string) $request->query('q', ''));
+        $status = (string) $request->query('status', 'all');
+        $channel = (string) $request->query('channel', $emailOnly ? 'email' : 'all');
+        if ($status === '') {
+            $status = 'all';
+        }
+        if ($emailOnly) {
+            $channel = 'email';
+        }
+
         $campaigns = ChannelCampaign::query()
             ->where('workspace_id', $workspace->id)
-            ->when($emailOnly, fn ($query) => $query->where('channel', 'email'))
+            ->when($emailOnly || $channel === 'email', fn ($query) => $query->where('channel', 'email'))
+            ->when(! $emailOnly && in_array($channel, ['whatsapp', 'rcs'], true), fn ($query) => $query->where('channel', $channel))
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($builder) use ($q) {
+                    $builder
+                        ->where('name', 'like', '%'.$q.'%')
+                        ->orWhere('body', 'like', '%'.$q.'%')
+                        ->orWhere('subject', 'like', '%'.$q.'%');
+                });
+            })
+            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->latest()
-            ->limit(40)
-            ->get();
+            ->paginate(20)
+            ->withQueryString();
+        $templateQ = trim((string) $request->query('template_q', ''));
+        $templateChannel = (string) $request->query('template_channel', $emailOnly ? 'email' : 'all');
+        if ($emailOnly) {
+            $templateChannel = 'email';
+        }
+
         $messageTemplates = ChannelMessageTemplate::query()
             ->where('workspace_id', $workspace->id)
             ->when($emailOnly, fn ($query) => $query->where('channel', 'email'))
@@ -44,6 +70,23 @@ class ChannelsController extends Controller
             ->get()
             ->map->toArrayBrief()
             ->values();
+
+        $templatePage = ChannelMessageTemplate::query()
+            ->where('workspace_id', $workspace->id)
+            ->when($emailOnly || $templateChannel === 'email', fn ($query) => $query->where('channel', 'email'))
+            ->when(! $emailOnly && in_array($templateChannel, ['whatsapp', 'rcs'], true), fn ($query) => $query->where('channel', $templateChannel))
+            ->when($templateQ !== '', function ($query) use ($templateQ) {
+                $query->where(function ($builder) use ($templateQ) {
+                    $builder
+                        ->where('name', 'like', '%'.$templateQ.'%')
+                        ->orWhere('body', 'like', '%'.$templateQ.'%')
+                        ->orWhere('subject', 'like', '%'.$templateQ.'%');
+                });
+            })
+            ->latest()
+            ->paginate(12, ['*'], 'templates_page')
+            ->withQueryString()
+            ->through(fn (ChannelMessageTemplate $template) => $template->toArrayBrief());
 
         return Inertia::render('Channels/Index', [
             'workspace' => ['id' => $workspace->id, 'name' => $workspace->name],
@@ -55,7 +98,10 @@ class ChannelsController extends Controller
             'rcs_providers' => $channels->rcsProviders($workspace),
             'plan' => $plan,
             'campaigns' => $campaigns,
+            'campaignFilters' => ['q' => $q, 'status' => $status, 'channel' => $channel],
             'templates' => $messageTemplates,
+            'templatePage' => $templatePage,
+            'templateFilters' => ['q' => $templateQ, 'channel' => $templateChannel],
             'placeholders' => [
                 ['token' => '{{name}}', 'label' => 'Lead name (auto on send)'],
                 ['token' => '{{brand}}', 'label' => 'Business name'],

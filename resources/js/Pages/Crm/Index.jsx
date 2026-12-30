@@ -7,8 +7,9 @@ import SecondaryButton from '@/Components/SecondaryButton';
 import SelectMenu from '@/Components/SelectMenu';
 import TextInput from '@/Components/TextInput';
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import PaginationBar from '@/Components/PaginationBar';
 import { confirmAsk } from '@/Components/ConfirmProvider';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 const stages = ['new', 'contacted', 'qualified', 'won', 'lost'];
 const stageLabel = {
@@ -44,16 +45,18 @@ function priorityChip(lead) {
 export default function Index({
     workspace,
     byStage,
-    leads = [],
+    leads,
     counts,
     customFieldDefinitions = [],
     canAssign = false,
     members = [],
+    filters = {},
 }) {
     const [view, setView] = useState('list');
-    const [query, setQuery] = useState('');
-    const [stageFilter, setStageFilter] = useState('all');
+    const [query, setQuery] = useState(filters.q || '');
+    const [stageFilter, setStageFilter] = useState(filters.stage || 'all');
     const [adding, setAdding] = useState(false);
+    const leadRows = Array.isArray(leads) ? leads : leads?.data || [];
 
     const form = useForm({
         name: '',
@@ -73,16 +76,18 @@ export default function Index({
         ),
     });
 
-    const visibleLeads = useMemo(() => {
-        const needle = query.trim().toLowerCase();
-        return leads.filter((lead) => {
-            if (stageFilter !== 'all' && lead.stage !== stageFilter) return false;
-            if (!needle) return true;
-            return [lead.name, lead.email, lead.phone, lead.company, lead.looking_for]
-                .filter(Boolean)
-                .some((value) => String(value).toLowerCase().includes(needle));
-        });
-    }, [leads, query, stageFilter]);
+    const applyFilters = (next = {}) => {
+        router.get(
+            route('crm.index'),
+            {
+                q: next.q ?? query ?? '',
+                stage: next.stage ?? stageFilter ?? 'all',
+            },
+            { preserveState: true, replace: true },
+        );
+    };
+
+    const visibleLeads = leadRows;
 
     const memberName = (id) => members.find((member) => member.id === id)?.name || 'Unassigned';
 
@@ -133,7 +138,10 @@ export default function Index({
                         className="w-auto min-w-[8.75rem]"
                         buttonClassName="!h-7 !py-0 !pl-2.5 !pr-8 !text-[13px]"
                         value={stageFilter}
-                        onChange={setStageFilter}
+                        onChange={(stage) => {
+                            setStageFilter(stage);
+                            applyFilters({ stage });
+                        }}
                         options={[
                             { value: 'all', label: 'All stages' },
                             ...stages.map((stage) => ({
@@ -145,12 +153,23 @@ export default function Index({
                     <div className="ml-auto flex items-center gap-2 text-xs text-ink-muted">
                         <span>{counts.total} leads</span>
                         <span>{counts.follow_ups_due || 0} follow-ups</span>
-                        <input
-                            className="atlas-input h-7 w-44 py-0"
-                            placeholder="Search"
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                        />
+                        <form
+                            className="flex items-center gap-2"
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                applyFilters({ q: query });
+                            }}
+                        >
+                            <input
+                                className="atlas-input h-7 w-44 py-0"
+                                placeholder="Search"
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                            />
+                            <SecondaryButton type="submit" className="!h-7 !px-2.5 !text-[13px]">
+                                Search
+                            </SecondaryButton>
+                        </form>
                         <PrimaryButton type="button" onClick={() => setAdding(true)}>
                             Add lead
                         </PrimaryButton>
@@ -295,13 +314,12 @@ export default function Index({
                                 )}
                             </tbody>
                         </table>
+                        <PaginationBar links={leads?.links} />
                     </div>
                 ) : (
                     <div className="grid flex-1 gap-3 overflow-x-auto lg:grid-cols-5">
                         {stages.map((stage) => {
-                            const column = (byStage[stage] || []).filter((lead) =>
-                                visibleLeads.some((item) => item.id === lead.id),
-                            );
+                            const column = byStage[stage] || [];
                             return (
                                 <div key={stage} className="app-card min-w-[200px] bg-[#f8f9fb]">
                                     <div className="flex items-center justify-between px-3 py-2">

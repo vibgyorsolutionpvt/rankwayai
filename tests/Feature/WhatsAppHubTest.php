@@ -1413,11 +1413,11 @@ class WhatsAppHubTest extends TestCase
         $this->actingAs($user)
             ->withSession(['active_workspace_id' => $workspace->id])
             ->get(route('whatsapp.index', ['view' => 'conversations', 'campaign' => $campaign->id]))
-            ->assertInertia(fn ($page) => $page->where('inboxTotal', 1)->where('conversations.0.id', $conversation->id));
+            ->assertInertia(fn ($page) => $page->where('inboxTotal', 1)->where('conversations.data.0.id', $conversation->id));
         $this->actingAs($user)
             ->withSession(['active_workspace_id' => $workspace->id])
             ->get(route('whatsapp.index', ['view' => 'conversations', 'q' => 'nobody']))
-            ->assertInertia(fn ($page) => $page->where('inboxTotal', 0)->has('conversations', 0));
+            ->assertInertia(fn ($page) => $page->where('inboxTotal', 0)->has('conversations.data', 0));
         $this->actingAs($user)
             ->withSession(['active_workspace_id' => $workspace->id])
             ->get(route('whatsapp.index', ['view' => 'conversations', 'q' => '98765 43210']))
@@ -1452,8 +1452,8 @@ class WhatsAppHubTest extends TestCase
             ->get(route('whatsapp.index', ['view' => 'conversations', 'inbox' => 'mine']))
             ->assertInertia(fn ($page) => $page
                 ->where('inbox', 'mine')
-                ->has('conversations', 1)
-                ->where('conversations.0.id', $mine->id)
+                ->has('conversations.data', 1)
+                ->where('conversations.data.0.id', $mine->id)
                 ->has('teamMembers', 2));
 
         $this->actingAs($user)
@@ -1465,8 +1465,8 @@ class WhatsAppHubTest extends TestCase
             ->withSession(['active_workspace_id' => $workspace->id])
             ->get(route('whatsapp.index', ['view' => 'conversations', 'inbox' => 'unassigned']))
             ->assertInertia(fn ($page) => $page
-                ->has('conversations', 1)
-                ->where('conversations.0.id', $open->id));
+                ->has('conversations.data', 1)
+                ->where('conversations.data.0.id', $open->id));
     }
 
     public function test_members_only_see_their_own_or_unassigned_chats_and_handoff_moves_history(): void
@@ -1488,14 +1488,14 @@ class WhatsAppHubTest extends TestCase
         $as($rajeev)->get(route('whatsapp.index', ['view' => 'conversations', 'conversation' => $priyaChat->id]))
             ->assertInertia(fn ($page) => $page
                 ->where('seesAllConversations', false)
-                ->has('conversations', 2)
+                ->has('conversations.data', 2)
                 ->where('activeConversation', null)
                 ->where('counts.conversations', 2));
         $as($rajeev)->post(route('whatsapp.conversations.reply', $priyaChat), ['body' => 'Hi'])->assertNotFound();
         $as($rajeev)->post(route('whatsapp.conversations.assign', $priyaChat), ['user_id' => $rajeev->id])->assertNotFound();
 
         $as($owner)->get(route('whatsapp.index', ['view' => 'conversations']))
-            ->assertInertia(fn ($page) => $page->where('seesAllConversations', true)->has('conversations', 3));
+            ->assertInertia(fn ($page) => $page->where('seesAllConversations', true)->has('conversations.data', 3));
 
         $as($rajeev)->post(route('whatsapp.conversations.assign', $rajeevChat), ['user_id' => $priya->id])
             ->assertRedirect(route('whatsapp.index', ['view' => 'conversations']));
@@ -1503,8 +1503,8 @@ class WhatsAppHubTest extends TestCase
 
         $as($rajeev)->get(route('whatsapp.index', ['view' => 'conversations', 'conversation' => $rajeevChat->id]))
             ->assertInertia(fn ($page) => $page
-                ->has('conversations', 1)
-                ->where('conversations.0.id', $openChat->id)
+                ->has('conversations.data', 1)
+                ->where('conversations.data.0.id', $openChat->id)
                 ->where('activeConversation', null));
 
         $as($priya)->get(route('whatsapp.index', ['view' => 'conversations', 'conversation' => $rajeevChat->id]))
@@ -1944,7 +1944,7 @@ class WhatsAppHubTest extends TestCase
             ->withSession(['active_workspace_id' => $workspace->id])
             ->get(route('whatsapp.index'))
             ->assertOk()
-            ->assertInertia(fn ($page) => $page->where('counts.conversations', 0)->has('conversations', 0));
+            ->assertInertia(fn ($page) => $page->where('counts.conversations', 0)->has('conversations.data', 0));
 
         $whatsapp = app(WhatsAppConversationService::class)->findOrCreate($workspace, '+919889995999');
         $this->assertSame('whatsapp', $whatsapp->channel);

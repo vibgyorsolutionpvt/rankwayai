@@ -8,6 +8,7 @@ import RichTextEditor from '@/Components/RichTextEditor';
 import SelectMenu from '@/Components/SelectMenu';
 import TextInput from '@/Components/TextInput';
 import { toast } from '@/Components/ToastProvider';
+import PaginationBar from '@/Components/PaginationBar';
 import { confirmAsk } from '@/Components/ConfirmProvider';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
@@ -56,8 +57,11 @@ export default function Index({
     providers = {},
     email_providers = [],
     rcs_providers = [],
-    campaigns = [],
+    campaigns,
+    campaignFilters = {},
     templates = [],
+    templatePage,
+    templateFilters = {},
     placeholders = [],
     brand_tokens = {},
     leads = [],
@@ -68,6 +72,40 @@ export default function Index({
     const [activeEmailTab, setActiveEmailTab] = useState('campaigns');
     const [activeEmailCampaignView, setActiveEmailCampaignView] = useState('list');
     const [activeEmailTemplateView, setActiveEmailTemplateView] = useState('list');
+    const campaignRows = Array.isArray(campaigns) ? campaigns : campaigns?.data || [];
+    const campaignTotal = campaigns?.total ?? campaignRows.length;
+    const templateRows = Array.isArray(templatePage) ? templatePage : templatePage?.data || templates;
+    const templateTotal = templatePage?.total ?? templateRows.length;
+    const [campaignQuery, setCampaignQuery] = useState(campaignFilters.q || '');
+    const [templateQuery, setTemplateQuery] = useState(templateFilters.q || '');
+
+    const applyCampaignFilters = (next = {}) => {
+        router.get(
+            route(email_only ? 'email.index' : 'channels.index'),
+            {
+                q: next.q ?? campaignQuery ?? '',
+                status: next.status ?? campaignFilters.status ?? 'all',
+                channel: next.channel ?? campaignFilters.channel ?? (email_only ? 'email' : 'all'),
+                template_q: templateFilters.q || '',
+                template_channel: templateFilters.channel || (email_only ? 'email' : 'all'),
+            },
+            { preserveState: true, replace: true },
+        );
+    };
+
+    const applyTemplateFilters = (next = {}) => {
+        router.get(
+            route(email_only ? 'email.index' : 'channels.index'),
+            {
+                q: campaignFilters.q || '',
+                status: campaignFilters.status || 'all',
+                channel: campaignFilters.channel || (email_only ? 'email' : 'all'),
+                template_q: next.q ?? templateQuery ?? '',
+                template_channel: next.channel ?? templateFilters.channel ?? (email_only ? 'email' : 'all'),
+            },
+            { preserveState: true, replace: true },
+        );
+    };
     const sendLocked = plan && !plan.features?.channel_send;
     const defaultRcsProvider =
         rcs_providers.find((p) => p.ready)?.id || rcs_providers[0]?.id || 'sandbox';
@@ -296,8 +334,8 @@ export default function Index({
                         aria-label="Email sections"
                     >
                         {[
-                            { id: 'campaigns', label: 'Campaigns', count: campaigns.length },
-                            { id: 'templates', label: 'Templates', count: templates.length },
+                            { id: 'campaigns', label: 'Campaigns', count: campaignTotal },
+                            { id: 'templates', label: 'Templates', count: templateTotal },
                         ].map((tab) => (
                             <button
                                 key={tab.id}
@@ -331,7 +369,7 @@ export default function Index({
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="app-seg">
                                     {[
-                                        { id: 'list', label: `List${templates.length ? ` · ${templates.length}` : ''}` },
+                                        { id: 'list', label: `List${templateTotal ? ` · ${templateTotal}` : ''}` },
                                         { id: 'create', label: editingTemplateId ? 'Edit template' : 'Create template' },
                                     ].map((tab) => (
                                         <button
@@ -571,6 +609,36 @@ export default function Index({
                                 <div>
                                     <h3 className="font-display text-lg font-bold text-ink">{email_only ? 'Saved email templates' : 'Saved message templates'}</h3>
                                     <p className="mt-0.5 text-xs text-ink-muted">{email_only ? 'Reuse a design in a campaign or keep editing it.' : 'Reuse a saved message in your next campaign.'}</p>
+                                    <div className="mt-2 flex flex-wrap items-end gap-2">
+                                        <form
+                                            className="flex items-end gap-2"
+                                            onSubmit={(e) => {
+                                                e.preventDefault();
+                                                applyTemplateFilters({ q: templateQuery });
+                                            }}
+                                        >
+                                            <TextInput
+                                                value={templateQuery}
+                                                onChange={(e) => setTemplateQuery(e.target.value)}
+                                                placeholder="Search templates"
+                                                className="w-44"
+                                            />
+                                            <SecondaryButton type="submit">Search</SecondaryButton>
+                                        </form>
+                                        {!email_only ? (
+                                            <SelectMenu
+                                                className="w-36"
+                                                value={templateFilters.channel || 'all'}
+                                                onChange={(channel) => applyTemplateFilters({ channel })}
+                                                options={[
+                                                    { value: 'all', label: 'All channels' },
+                                                    { value: 'whatsapp', label: 'WhatsApp' },
+                                                    { value: 'email', label: 'Email' },
+                                                    { value: 'rcs', label: 'RCS' },
+                                                ]}
+                                            />
+                                        ) : null}
+                                    </div>
                                 </div>
                                 {email_only ? (
                                     <PrimaryButton
@@ -586,10 +654,10 @@ export default function Index({
                                 ) : null}
                             </div>
                         <ul className="divide-y divide-line">
-                            {templates.length === 0 ? (
+                            {templateRows.length === 0 ? (
                                 <li className="p-8 text-center">
                                     <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-50 text-xl text-violet-700">✉</div>
-                                    <p className="font-semibold text-ink">No email templates yet</p>
+                                    <p className="font-semibold text-ink">No templates match these filters</p>
                                     <p className="mt-1 text-sm text-ink-muted">Create a branded email once, then reuse it in future campaigns.</p>
                                     {email_only ? (
                                         <button
@@ -602,7 +670,7 @@ export default function Index({
                                     ) : null}
                                 </li>
                             ) : (
-                                templates.map((tpl) => (
+                                templateRows.map((tpl) => (
                                     <li
                                         key={tpl.id}
                                         className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between"
@@ -663,6 +731,7 @@ export default function Index({
                                 ))
                             )}
                         </ul>
+                        <PaginationBar links={templatePage?.links} />
                         </section>
                         ) : null}
                     </section>
@@ -674,7 +743,7 @@ export default function Index({
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="app-seg">
                                     {[
-                                        { id: 'list', label: `Campaigns${campaigns.length ? ` · ${campaigns.length}` : ''}` },
+                                        { id: 'list', label: `Campaigns${campaignTotal ? ` · ${campaignTotal}` : ''}` },
                                         { id: 'create', label: 'Create campaign' },
                                     ].map((tab) => (
                                         <button
@@ -1003,9 +1072,52 @@ export default function Index({
                             <div className="border-b border-line px-4 py-3">
                                 <h3 className="font-display text-lg font-bold text-ink">{email_only ? 'Email campaigns' : 'Campaigns'}</h3>
                                 <p className="mt-0.5 text-xs text-ink-muted">{email_only ? 'Review delivery status and manage your email sends.' : 'Review campaign status and manage your sends.'}</p>
+                                <div className="mt-3 flex flex-wrap items-end gap-2">
+                                    <form
+                                        className="flex items-end gap-2"
+                                        onSubmit={(e) => {
+                                            e.preventDefault();
+                                            applyCampaignFilters({ q: campaignQuery });
+                                        }}
+                                    >
+                                        <TextInput
+                                            value={campaignQuery}
+                                            onChange={(e) => setCampaignQuery(e.target.value)}
+                                            placeholder="Search campaigns"
+                                            className="w-48"
+                                        />
+                                        <SecondaryButton type="submit">Search</SecondaryButton>
+                                    </form>
+                                    {!email_only ? (
+                                        <SelectMenu
+                                            className="w-36"
+                                            value={campaignFilters.channel || 'all'}
+                                            onChange={(channel) => applyCampaignFilters({ channel })}
+                                            options={[
+                                                { value: 'all', label: 'All channels' },
+                                                { value: 'whatsapp', label: 'WhatsApp' },
+                                                { value: 'email', label: 'Email' },
+                                                { value: 'rcs', label: 'RCS' },
+                                            ]}
+                                        />
+                                    ) : null}
+                                    <SelectMenu
+                                        className="w-40"
+                                        value={campaignFilters.status || 'all'}
+                                        onChange={(status) => applyCampaignFilters({ status })}
+                                        options={[
+                                            { value: 'all', label: 'All statuses' },
+                                            { value: 'draft', label: 'Draft' },
+                                            { value: 'scheduled', label: 'Scheduled' },
+                                            { value: 'sending', label: 'Sending' },
+                                            { value: 'sent', label: 'Sent' },
+                                            { value: 'failed', label: 'Failed' },
+                                        ]}
+                                    />
+                                </div>
                             </div>
                             <ul className="divide-y divide-line">
-                                {campaigns.length === 0 ? (
+                                {campaignRows.length === 0 ? (
                                     <li className="p-8 text-center">
                                         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50 text-xl text-sky-700">✉</div>
                                         <p className="font-semibold text-ink">{email_only ? 'No email campaigns yet' : 'No campaigns yet'}</p>
@@ -1021,7 +1133,7 @@ export default function Index({
                                         ) : null}
                                     </li>
                                 ) : (
-                                    campaigns.map((c) => (
+                                    campaignRows.map((c) => (
                                         <li key={c.id} className="p-4">
                                             <div className="flex flex-wrap items-start justify-between gap-2">
                                                 <div className="min-w-0">
@@ -1086,6 +1198,7 @@ export default function Index({
                                     ))
                                 )}
                             </ul>
+                            <PaginationBar links={campaigns?.links} />
                         </div>
                         ) : null}
                     </div>

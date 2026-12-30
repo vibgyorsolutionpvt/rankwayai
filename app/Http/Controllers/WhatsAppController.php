@@ -111,9 +111,9 @@ class WhatsAppController extends Controller
             ->with('assignee:id,name')
             ->orderByDesc('last_message_at')
             ->orderByDesc('id')
-            ->limit(80)
-            ->get()
-            ->map(fn (WhatsappConversation $c) => $c->toClientArray());
+            ->paginate(40, ['*'], 'conversation_page')
+            ->withQueryString()
+            ->through(fn (WhatsappConversation $c) => $c->toClientArray());
 
         $active = null;
         $messages = [];
@@ -167,13 +167,42 @@ class WhatsAppController extends Controller
                 ->latest()
                 ->get()
                 ->map(fn (ChannelMessageTemplate $t) => $t->toArrayBrief()),
+            'campaignOptions' => ChannelCampaign::query()
+                ->where('workspace_id', $workspace->id)
+                ->where('channel', 'whatsapp')
+                ->latest()
+                ->limit(100)
+                ->get(['id', 'name'])
+                ->map(fn (ChannelCampaign $campaign) => [
+                    'id' => $campaign->id,
+                    'name' => $campaign->name,
+                ])
+                ->values(),
             'campaigns' => ChannelCampaign::query()
                 ->where('workspace_id', $workspace->id)
                 ->where('channel', 'whatsapp')
                 ->with(['whatsappTemplate:id,name,wa_status', 'crmLeadGroup:id,name'])
+                ->when(trim((string) $request->query('campaign_q', '')) !== '', function ($query) use ($request) {
+                    $campaignQ = trim((string) $request->query('campaign_q', ''));
+                    $query->where(function ($builder) use ($campaignQ) {
+                        $builder
+                            ->where('name', 'like', '%'.$campaignQ.'%')
+                            ->orWhere('body', 'like', '%'.$campaignQ.'%');
+                    });
+                })
+                ->when(
+                    in_array((string) $request->query('campaign_status', 'all'), ['draft', 'scheduled', 'sending', 'sent', 'failed', 'cancelled'], true),
+                    fn ($query) => $query->where('status', (string) $request->query('campaign_status'))
+                )
                 ->latest()
-                ->limit(40)
-                ->get(),
+                ->paginate(20, ['*'], 'campaign_page')
+                ->withQueryString(),
+            'campaignFilters' => [
+                'q' => trim((string) $request->query('campaign_q', '')),
+                'status' => in_array((string) $request->query('campaign_status', 'all'), ['draft', 'scheduled', 'sending', 'sent', 'failed', 'cancelled'], true)
+                    ? (string) $request->query('campaign_status')
+                    : 'all',
+            ],
             'importedGroupId' => $importedGroupId,
             'leadGroups' => CrmLeadGroup::query()
                 ->where('workspace_id', $workspace->id)

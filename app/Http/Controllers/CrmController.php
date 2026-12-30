@@ -29,34 +29,53 @@ class CrmController extends Controller
     public function index(Request $request): Response
     {
         $workspace = $this->workspace($request);
+        $q = trim((string) $request->query('q', ''));
+        $stage = (string) $request->query('stage', 'all');
+        if (! in_array($stage, ['all', 'new', 'contacted', 'qualified', 'won', 'lost'], true)) {
+            $stage = 'all';
+        }
 
-        $leads = CrmLead::query()
+        $base = CrmLead::query()
             ->where('workspace_id', $workspace->id)
-            ->latest()
-            ->limit(200)
-            ->get();
+            ->when($stage !== 'all', fn ($query) => $query->where('stage', $stage))
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($builder) use ($q) {
+                    $builder
+                        ->where('name', 'like', '%'.$q.'%')
+                        ->orWhere('email', 'like', '%'.$q.'%')
+                        ->orWhere('phone', 'like', '%'.$q.'%')
+                        ->orWhere('company', 'like', '%'.$q.'%')
+                        ->orWhere('looking_for', 'like', '%'.$q.'%');
+                });
+            });
+
+        $boardLeads = (clone $base)->latest()->get();
+        $page = (clone $base)->latest()->paginate(30)->withQueryString();
+        $boardCards = $this->leadCards($workspace, $boardLeads, $request->user());
+        $pageCards = $this->leadCards($workspace, $page->getCollection(), $request->user());
+        $page->setCollection($pageCards);
 
         $byStage = collect(['new', 'contacted', 'qualified', 'won', 'lost'])
-            ->mapWithKeys(fn ($stage) => [
-                $stage => $leads->where('stage', $stage)->values(),
+            ->mapWithKeys(fn ($stageName) => [
+                $stageName => $boardCards->where('stage', $stageName)->values(),
             ]);
-        $cards = $this->leadCards($workspace, $leads, $request->user());
+
+        $allLeads = CrmLead::query()->where('workspace_id', $workspace->id)->get();
 
         return Inertia::render('Crm/Index', [
             'workspace' => ['id' => $workspace->id, 'name' => $workspace->name],
             'canAssign' => $this->canAssignLead($request->user(), $workspace),
             'members' => $this->memberOptions($workspace),
             'customFieldDefinitions' => $workspace->crm_lead_custom_fields ?? [],
-            'leads' => $cards,
-            'byStage' => $byStage->map(fn ($group) => $group->map(
-                fn (CrmLead $lead) => $cards->firstWhere('id', $lead->id)
-            )->filter()->values()),
+            'leads' => $page,
+            'byStage' => $byStage,
+            'filters' => ['q' => $q, 'stage' => $stage],
             'counts' => [
-                'total' => $leads->count(),
-                'pipeline_value' => $leads->whereIn('stage', ['new', 'contacted', 'qualified'])->sum('value_cents'),
-                'won' => $leads->where('stage', 'won')->count(),
-                'hot' => $leads->where('score_band', 'hot')->count(),
-                'follow_ups_due' => $leads->filter(function (CrmLead $lead) {
+                'total' => $allLeads->count(),
+                'pipeline_value' => $allLeads->whereIn('stage', ['new', 'contacted', 'qualified'])->sum('value_cents'),
+                'won' => $allLeads->where('stage', 'won')->count(),
+                'hot' => $allLeads->where('score_band', 'hot')->count(),
+                'follow_ups_due' => $allLeads->filter(function (CrmLead $lead) {
                     return $lead->follow_up_due_at
                         && $lead->follow_up_due_at->lte(now()->addDay())
                         && in_array($lead->stage, ['new', 'contacted', 'qualified'], true);

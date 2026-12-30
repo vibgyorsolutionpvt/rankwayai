@@ -23,14 +23,33 @@ class BusinessCardController extends Controller
         $workspace = $this->workspace($request);
         $profile = $workspace->businessProfile();
 
+        $q = trim((string) $request->query('q', ''));
+        $status = (string) $request->query('status', 'all');
+        if (! in_array($status, ['all', 'draft', 'published'], true)) {
+            $status = 'all';
+        }
+
         $list = $workspace->businessCards()
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($builder) use ($q) {
+                    $builder
+                        ->where('title', 'like', '%'.$q.'%')
+                        ->orWhere('person_name', 'like', '%'.$q.'%')
+                        ->orWhere('company_name', 'like', '%'.$q.'%')
+                        ->orWhere('email', 'like', '%'.$q.'%')
+                        ->orWhere('phone', 'like', '%'.$q.'%');
+                });
+            })
+            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->latest('created_at')
-            ->get()
-            ->map(fn (BusinessCard $card) => $cards->present($card));
+            ->paginate(20)
+            ->withQueryString()
+            ->through(fn (BusinessCard $card) => $cards->present($card));
 
         return Inertia::render('Studio/Cards/Index', [
             'workspace' => ['id' => $workspace->id, 'name' => $workspace->name],
             'cards' => $list,
+            'filters' => ['q' => $q, 'status' => $status],
             'templates' => BusinessCardTemplates::options(),
             'defaults' => [
                 'company_name' => $workspace->name,

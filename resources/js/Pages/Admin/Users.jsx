@@ -4,6 +4,8 @@ import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
+import PaginationBar from '@/Components/PaginationBar';
+import SelectMenu from '@/Components/SelectMenu';
 import Toggle from '@/Components/Toggle';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
@@ -18,10 +20,21 @@ export default function Users({ stats, users, filters = {} }) {
         workspace_name: '',
     });
 
+    const applyFilters = (next = {}) => {
+        router.get(
+            route('admin.users'),
+            {
+                q: next.q ?? filters.q ?? '',
+                role: next.role ?? filters.role ?? 'all',
+                status: next.status ?? filters.status ?? 'all',
+            },
+            { preserveState: true, replace: true },
+        );
+    };
+
     const search = (e) => {
         e.preventDefault();
-        const q = new FormData(e.target).get('q') || '';
-        router.get(route('admin.users'), { q }, { preserveState: true, replace: true });
+        applyFilters({ q: new FormData(e.target).get('q') || '' });
     };
 
     const submitCreate = (e) => {
@@ -63,6 +76,34 @@ export default function Users({ stats, users, filters = {} }) {
                         </div>
                         <SecondaryButton type="submit">Search</SecondaryButton>
                     </form>
+                    <div className="flex flex-wrap items-end gap-2">
+                        <div className="min-w-[9rem]">
+                            <InputLabel value="Role" />
+                            <SelectMenu
+                                className="mt-1"
+                                value={filters.role || 'all'}
+                                onChange={(role) => applyFilters({ role })}
+                                options={[
+                                    { value: 'all', label: 'All roles' },
+                                    { value: 'client', label: 'Clients' },
+                                    { value: 'admin', label: 'Admins' },
+                                ]}
+                            />
+                        </div>
+                        <div className="min-w-[9rem]">
+                            <InputLabel value="Status" />
+                            <SelectMenu
+                                className="mt-1"
+                                value={filters.status || 'all'}
+                                onChange={(status) => applyFilters({ status })}
+                                options={[
+                                    { value: 'all', label: 'All statuses' },
+                                    { value: 'active', label: 'Active' },
+                                    { value: 'disabled', label: 'Disabled' },
+                                ]}
+                            />
+                        </div>
+                    </div>
                     <PrimaryButton type="button" onClick={() => setShowCreate((v) => !v)}>
                         {showCreate ? 'Close' : 'Add user'}
                     </PrimaryButton>
@@ -238,25 +279,7 @@ export default function Users({ stats, users, filters = {} }) {
                             </tbody>
                         </table>
                     </div>
-                    {users.links?.length > 3 ? (
-                        <div className="flex flex-wrap gap-2 border-t border-line/70 px-6 py-4">
-                            {users.links.map((link, i) => (
-                                <button
-                                    key={i}
-                                    type="button"
-                                    disabled={!link.url}
-                                    onClick={() => link.url && router.get(link.url)}
-                                    className={
-                                        'rounded-md px-2.5 py-1 text-xs font-semibold ' +
-                                        (link.active
-                                            ? 'bg-ink text-white'
-                                            : 'border border-line text-ink-muted disabled:opacity-40')
-                                    }
-                                    dangerouslySetInnerHTML={{ __html: link.label }}
-                                />
-                            ))}
-                        </div>
-                    ) : null}
+                    <PaginationBar links={users.links} />
                 </section>
             </div>
         </AuthenticatedLayout>

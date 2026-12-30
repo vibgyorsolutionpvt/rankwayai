@@ -4,8 +4,11 @@ import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SelectMenu from '@/Components/SelectMenu';
 import TextInput from '@/Components/TextInput';
+import PaginationBar from '@/Components/PaginationBar';
+import SecondaryButton from '@/Components/SecondaryButton';
 import { confirmAsk } from '@/Components/ConfirmProvider';
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 
 const money = (n, currency = 'INR') => {
     const v = Number(n || 0);
@@ -15,10 +18,24 @@ const money = (n, currency = 'INR') => {
 
 export default function Index({
     workspace,
-    quotations = [],
+    quotations,
     leads = [],
     defaults = {},
+    filters = {},
 }) {
+    const quotationRows = Array.isArray(quotations) ? quotations : quotations?.data || [];
+    const [query, setQuery] = useState(filters.q || '');
+
+    const applyFilters = (next = {}) => {
+        router.get(
+            route('studio.quotations.index'),
+            {
+                q: next.q ?? query ?? '',
+                status: next.status ?? filters.status ?? 'all',
+            },
+            { preserveState: true, replace: true },
+        );
+    };
     const form = useForm({
         title: '',
         crm_lead_id: '',
@@ -110,14 +127,43 @@ export default function Index({
                 </form>
 
                 <section className="atlas-panel overflow-hidden">
-                    <div className="border-b border-line px-4 py-3">
+                    <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-4 py-3">
                         <h3 className="font-display text-base font-bold text-ink">Your quotations</h3>
+                        <div className="flex flex-wrap items-end gap-2">
+                            <form
+                                className="flex items-end gap-2"
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    applyFilters({ q: query });
+                                }}
+                            >
+                                <TextInput
+                                    value={query}
+                                    onChange={(e) => setQuery(e.target.value)}
+                                    placeholder="Search quotations"
+                                    className="w-48"
+                                />
+                                <SecondaryButton type="submit">Search</SecondaryButton>
+                            </form>
+                            <SelectMenu
+                                className="w-40"
+                                value={filters.status || 'all'}
+                                onChange={(status) => applyFilters({ status })}
+                                options={[
+                                    { value: 'all', label: 'All statuses' },
+                                    { value: 'draft', label: 'Draft' },
+                                    { value: 'sent', label: 'Sent' },
+                                    { value: 'accepted', label: 'Accepted' },
+                                    { value: 'declined', label: 'Declined' },
+                                ]}
+                            />
+                        </div>
                     </div>
-                    {quotations.length === 0 ? (
+                    {quotationRows.length === 0 ? (
                         <p className="px-4 py-8 text-sm text-ink-muted">No quotations yet.</p>
                     ) : (
                         <ul className="divide-y divide-line">
-                            {quotations.map((item) => (
+                            {quotationRows.map((item) => (
                                 <li
                                     key={item.id}
                                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
@@ -179,6 +225,7 @@ export default function Index({
                             ))}
                         </ul>
                     )}
+                    <PaginationBar links={quotations?.links} />
                 </section>
                 </div>
             </div>

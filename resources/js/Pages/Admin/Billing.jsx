@@ -1,7 +1,39 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head } from '@inertiajs/react';
+import InputLabel from '@/Components/InputLabel';
+import PaginationBar from '@/Components/PaginationBar';
+import SecondaryButton from '@/Components/SecondaryButton';
+import SelectMenu from '@/Components/SelectMenu';
+import TextInput from '@/Components/TextInput';
+import { Head, router } from '@inertiajs/react';
 
-export default function Billing({ stats, subscriptions = [], recharges = [] }) {
+export default function Billing({
+    stats,
+    subscriptions,
+    recharges,
+    filters = {},
+    plans = [],
+}) {
+    const subscriptionRows = subscriptions?.data || [];
+    const rechargeRows = recharges?.data || [];
+
+    const applyFilters = (next = {}) => {
+        router.get(
+            route('admin.billing'),
+            {
+                q: next.q ?? filters.q ?? '',
+                plan: next.plan ?? filters.plan ?? 'all',
+                status: next.status ?? filters.status ?? 'all',
+                recharge_status: next.recharge_status ?? filters.recharge_status ?? 'all',
+            },
+            { preserveState: true, replace: true },
+        );
+    };
+
+    const search = (e) => {
+        e.preventDefault();
+        applyFilters({ q: new FormData(e.target).get('q') || '' });
+    };
+
     return (
         <AuthenticatedLayout
             header={
@@ -41,6 +73,63 @@ export default function Billing({ stats, subscriptions = [], recharges = [] }) {
                     ))}
                 </section>
 
+                <section className="flex flex-wrap items-end gap-2">
+                    <form onSubmit={search} className="flex flex-wrap items-end gap-2">
+                        <div>
+                            <InputLabel htmlFor="q" value="Search" />
+                            <TextInput
+                                id="q"
+                                name="q"
+                                defaultValue={filters.q || ''}
+                                placeholder="Workspace name or slug"
+                                className="mt-1 w-64"
+                            />
+                        </div>
+                        <SecondaryButton type="submit">Search</SecondaryButton>
+                    </form>
+                    <div className="min-w-[9rem]">
+                        <InputLabel value="Plan" />
+                        <SelectMenu
+                            className="mt-1"
+                            value={filters.plan || 'all'}
+                            onChange={(plan) => applyFilters({ plan })}
+                            options={[
+                                { value: 'all', label: 'All plans' },
+                                ...plans.map((plan) => ({ value: plan, label: plan })),
+                            ]}
+                        />
+                    </div>
+                    <div className="min-w-[9rem]">
+                        <InputLabel value="Status" />
+                        <SelectMenu
+                            className="mt-1"
+                            value={filters.status || 'all'}
+                            onChange={(status) => applyFilters({ status })}
+                            options={[
+                                { value: 'all', label: 'All statuses' },
+                                { value: 'active', label: 'Active' },
+                                { value: 'trialing', label: 'Trialing' },
+                                { value: 'past_due', label: 'Past due' },
+                                { value: 'canceled', label: 'Canceled' },
+                            ]}
+                        />
+                    </div>
+                    <div className="min-w-[10rem]">
+                        <InputLabel value="Recharge" />
+                        <SelectMenu
+                            className="mt-1"
+                            value={filters.recharge_status || 'all'}
+                            onChange={(recharge_status) => applyFilters({ recharge_status })}
+                            options={[
+                                { value: 'all', label: 'All recharges' },
+                                { value: 'pending', label: 'Pending' },
+                                { value: 'paid', label: 'Paid' },
+                                { value: 'failed', label: 'Failed' },
+                            ]}
+                        />
+                    </div>
+                </section>
+
                 <section className="atlas-panel overflow-hidden">
                     <div className="border-b border-line/70 px-6 py-5">
                         <h3 className="font-display text-lg font-bold text-ink">Subscriptions</h3>
@@ -59,7 +148,7 @@ export default function Billing({ stats, subscriptions = [], recharges = [] }) {
                                 </tr>
                             </thead>
                             <tbody>
-                                {subscriptions.map((row) => (
+                                {subscriptionRows.map((row) => (
                                     <tr key={row.id} className="border-t border-line/70">
                                         <td className="px-4 py-3 font-semibold text-ink">
                                             {row.workspace || '—'}
@@ -85,6 +174,7 @@ export default function Billing({ stats, subscriptions = [], recharges = [] }) {
                             </tbody>
                         </table>
                     </div>
+                    <PaginationBar links={subscriptions?.links} />
                 </section>
 
                 <section className="atlas-panel overflow-hidden">
@@ -104,7 +194,7 @@ export default function Billing({ stats, subscriptions = [], recharges = [] }) {
                                 </tr>
                             </thead>
                             <tbody>
-                                {recharges.length === 0 ? (
+                                {rechargeRows.length === 0 ? (
                                     <tr>
                                         <td
                                             colSpan={6}
@@ -114,7 +204,7 @@ export default function Billing({ stats, subscriptions = [], recharges = [] }) {
                                         </td>
                                     </tr>
                                 ) : (
-                                    recharges.map((row) => (
+                                    rechargeRows.map((row) => (
                                         <tr key={row.id} className="border-t border-line/70">
                                             <td className="px-4 py-3 font-semibold text-ink">
                                                 {row.workspace || '—'}
@@ -134,6 +224,7 @@ export default function Billing({ stats, subscriptions = [], recharges = [] }) {
                             </tbody>
                         </table>
                     </div>
+                    <PaginationBar links={recharges?.links} />
                 </section>
             </div>
         </AuthenticatedLayout>

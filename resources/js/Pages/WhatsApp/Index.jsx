@@ -8,6 +8,7 @@ import SecondaryButton from '@/Components/SecondaryButton';
 import SelectMenu from '@/Components/SelectMenu';
 import TextInput from '@/Components/TextInput';
 import { toast } from '@/Components/ToastProvider';
+import PaginationBar from '@/Components/PaginationBar';
 import { confirmAsk } from '@/Components/ConfirmProvider';
 import Toggle from '@/Components/Toggle';
 import EmbeddedSignupButton from '@/Components/WhatsApp/EmbeddedSignupButton';
@@ -87,6 +88,8 @@ export default function Index({
     inbox = 'all',
     inboxFilters = {},
     inboxTotal = 0,
+    campaignOptions = [],
+    campaignFilters = {},
     currentUserId = null,
     seesAllConversations = false,
     teamMembers = [],
@@ -396,7 +399,7 @@ export default function Index({
                         updateInbox={updateInbox}
                         inboxFilters={inboxFilters}
                         inboxTotal={inboxTotal}
-                        campaigns={campaigns}
+                        campaigns={campaignOptions}
                         teamMembers={teamMembers}
                         currentUserId={currentUserId}
                         seesAllConversations={seesAllConversations}
@@ -420,6 +423,7 @@ export default function Index({
                 {view === 'campaigns' ? (
                     <CampaignsView
                         campaigns={campaigns}
+                        campaignFilters={campaignFilters}
                         templates={templates.filter((template) => template.wa_status === 'approved')}
                         leads={leads.filter((lead) =>
                             ['new', 'contacted', 'qualified'].includes(lead.stage),
@@ -592,7 +596,7 @@ function ConversationsView({
         }
     }, [messages, activeConversation?.id]);
 
-    const visibleConversations = conversations;
+    const visibleConversations = Array.isArray(conversations) ? conversations : conversations?.data || [];
     const memberFilterOptions = useMemo(
         () => [
             { value: '', label: 'All members' },
@@ -778,11 +782,7 @@ function ConversationsView({
                             );
                         })
                     )}
-                    {inboxTotal > visibleConversations.length ? (
-                        <p className="px-3 py-3 text-center text-[11px] text-ink-muted">
-                            Showing latest {visibleConversations.length} of {inboxTotal.toLocaleString()} — search or filter to find others.
-                        </p>
-                    ) : null}
+                    <PaginationBar links={conversations?.links} className="border-t-0 bg-transparent px-2" />
                 </div>
             </div>
 
@@ -1954,6 +1954,7 @@ function parseDirectPhones(raw) {
 
 function CampaignsView({
     campaigns,
+    campaignFilters = {},
     templates,
     provider,
     sendLocked,
@@ -1962,6 +1963,19 @@ function CampaignsView({
     leadImportFields,
     creditsAvailable = 0,
 }) {
+    const campaignRows = Array.isArray(campaigns) ? campaigns : campaigns?.data || [];
+    const campaignTotal = Array.isArray(campaigns) ? campaigns.length : campaigns?.total || 0;
+    const [campaignQuery, setCampaignQuery] = useState(campaignFilters.q || '');
+    const applyCampaignFilters = (next = {}) => {
+        router.get(
+            route('whatsapp.index', { view: 'campaigns' }),
+            {
+                campaign_q: next.q ?? campaignQuery ?? '',
+                campaign_status: next.status ?? campaignFilters.status ?? 'all',
+            },
+            { preserveState: true, replace: true },
+        );
+    };
     const form = useForm({
         name: '',
         channel: 'whatsapp',
@@ -2070,7 +2084,7 @@ function CampaignsView({
     }, [leadGroups]);
 
     useEffect(() => {
-        if (campaigns.some((campaign) => campaign.status === 'sending')) {
+        if (campaignRows.some((campaign) => campaign.status === 'sending')) {
             const timer = window.setInterval(() => {
                 router.reload({
                     only: ['campaigns'],
@@ -2080,7 +2094,7 @@ function CampaignsView({
             }, 3000);
             return () => window.clearInterval(timer);
         }
-    }, [campaigns]);
+    }, [campaignRows]);
 
     const submit = (event) => {
         event.preventDefault();
@@ -2139,7 +2153,7 @@ function CampaignsView({
         <div className="space-y-4">
             <div className="app-seg">
                 {[
-                    { id: 'list', label: `Campaigns${campaigns.length ? ` · ${campaigns.length}` : ''}` },
+                    { id: 'list', label: `Campaigns${campaignTotal ? ` · ${campaignTotal}` : ''}` },
                     { id: 'create', label: 'Create campaign' },
                 ].map((tab) => (
                     <button
@@ -2493,7 +2507,40 @@ function CampaignsView({
             {activeTab === 'list' ? (
             <section className="atlas-panel overflow-hidden">
                 <div className="flex items-center justify-between border-b border-line p-3">
-                    <div className="font-display text-lg font-bold text-ink">WhatsApp campaigns</div>
+                    <div>
+                        <div className="font-display text-lg font-bold text-ink">WhatsApp campaigns</div>
+                        <div className="mt-2 flex flex-wrap items-end gap-2">
+                            <form
+                                className="flex items-end gap-2"
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    applyCampaignFilters({ q: campaignQuery });
+                                }}
+                            >
+                                <TextInput
+                                    value={campaignQuery}
+                                    onChange={(e) => setCampaignQuery(e.target.value)}
+                                    placeholder="Search campaigns"
+                                    className="w-44"
+                                />
+                                <SecondaryButton type="submit">Search</SecondaryButton>
+                            </form>
+                            <SelectMenu
+                                className="w-36"
+                                value={campaignFilters.status || 'all'}
+                                onChange={(status) => applyCampaignFilters({ status })}
+                                options={[
+                                    { value: 'all', label: 'All statuses' },
+                                    { value: 'draft', label: 'Draft' },
+                                    { value: 'scheduled', label: 'Scheduled' },
+                                    { value: 'sending', label: 'Sending' },
+                                    { value: 'sent', label: 'Sent' },
+                                    { value: 'failed', label: 'Failed' },
+                                    { value: 'cancelled', label: 'Cancelled' },
+                                ]}
+                            />
+                        </div>
+                    </div>
                     <div className="flex items-center gap-3">
                         <SecondaryButton
                             type="button"
@@ -2511,9 +2558,9 @@ function CampaignsView({
                         </PrimaryButton>
                     </div>
                 </div>
-                {campaigns.length === 0 ? (
+                {campaignRows.length === 0 ? (
                     <div className="p-6 text-center text-sm text-ink-muted">
-                        <p>No WhatsApp campaigns yet.</p>
+                        <p>No WhatsApp campaigns match these filters.</p>
                         <button
                             type="button"
                             className="mt-2 font-semibold text-signal-strong hover:underline"
@@ -2524,7 +2571,7 @@ function CampaignsView({
                     </div>
                 ) : (
                     <ul className="divide-y divide-line">
-                        {campaigns.map((campaign) => (
+                        {campaignRows.map((campaign) => (
                             <li key={campaign.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                                 <div className="min-w-0">
                                     <div className="font-semibold text-ink">{campaign.name}</div>
@@ -2571,6 +2618,7 @@ function CampaignsView({
                         ))}
                     </ul>
                 )}
+                <PaginationBar links={campaigns?.links} />
             </section>
             ) : null}
             <Modal

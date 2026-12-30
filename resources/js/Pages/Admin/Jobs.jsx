@@ -1,9 +1,32 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import InputLabel from '@/Components/InputLabel';
+import PaginationBar from '@/Components/PaginationBar';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
+import SelectMenu from '@/Components/SelectMenu';
+import TextInput from '@/Components/TextInput';
 import { Head, router } from '@inertiajs/react';
 
-export default function Jobs({ stats, pending = [], failed = [] }) {
+export default function Jobs({ stats, pending, failed, queues = [], filters = {} }) {
+    const pendingRows = pending?.data || [];
+    const failedRows = failed?.data || [];
+
+    const applyFilters = (next = {}) => {
+        router.get(
+            route('admin.jobs'),
+            {
+                q: next.q ?? filters.q ?? '',
+                queue: next.queue ?? filters.queue ?? 'all',
+            },
+            { preserveState: true, replace: true },
+        );
+    };
+
+    const search = (e) => {
+        e.preventDefault();
+        applyFilters({ q: new FormData(e.target).get('q') || '' });
+    };
+
     return (
         <AuthenticatedLayout
             header={
@@ -46,9 +69,40 @@ export default function Jobs({ stats, pending = [], failed = [] }) {
                     </SecondaryButton>
                 </section>
 
+                <section className="flex flex-wrap items-end gap-2">
+                    <form onSubmit={search} className="flex flex-wrap items-end gap-2">
+                        <div>
+                            <InputLabel htmlFor="q" value="Search" />
+                            <TextInput
+                                id="q"
+                                name="q"
+                                defaultValue={filters.q || ''}
+                                placeholder="Job name or error"
+                                className="mt-1 w-64"
+                            />
+                        </div>
+                        <SecondaryButton type="submit">Search</SecondaryButton>
+                    </form>
+                    <div className="min-w-[10rem]">
+                        <InputLabel value="Queue" />
+                        <SelectMenu
+                            className="mt-1"
+                            value={filters.queue || 'all'}
+                            onChange={(queue) => applyFilters({ queue })}
+                            options={[
+                                { value: 'all', label: 'All queues' },
+                                ...queues.map((queue) => ({ value: queue, label: queue })),
+                            ]}
+                        />
+                    </div>
+                </section>
+
                 <section className="atlas-panel overflow-hidden">
                     <div className="border-b border-line/70 px-6 py-5">
                         <h3 className="font-display text-lg font-bold text-ink">Pending queue</h3>
+                        <p className="mt-1 text-sm text-ink-muted">
+                            {pending?.total ?? pendingRows.length} matching jobs
+                        </p>
                     </div>
                     <div className="overflow-x-auto">
                         <table className="min-w-full text-left text-sm">
@@ -62,7 +116,7 @@ export default function Jobs({ stats, pending = [], failed = [] }) {
                                 </tr>
                             </thead>
                             <tbody>
-                                {pending.length === 0 ? (
+                                {pendingRows.length === 0 ? (
                                     <tr>
                                         <td
                                             colSpan={5}
@@ -72,7 +126,7 @@ export default function Jobs({ stats, pending = [], failed = [] }) {
                                         </td>
                                     </tr>
                                 ) : (
-                                    pending.map((job) => (
+                                    pendingRows.map((job) => (
                                         <tr key={job.id} className="border-t border-line/70">
                                             <td className="px-4 py-3 text-ink">{job.id}</td>
                                             <td className="px-4 py-3 font-semibold text-ink">
@@ -89,11 +143,15 @@ export default function Jobs({ stats, pending = [], failed = [] }) {
                             </tbody>
                         </table>
                     </div>
+                    <PaginationBar links={pending?.links} />
                 </section>
 
                 <section className="atlas-panel overflow-hidden">
                     <div className="border-b border-line/70 px-6 py-5">
                         <h3 className="font-display text-lg font-bold text-ink">Failed jobs</h3>
+                        <p className="mt-1 text-sm text-ink-muted">
+                            {failed?.total ?? failedRows.length} matching jobs
+                        </p>
                     </div>
                     <div className="overflow-x-auto">
                         <table className="min-w-full text-left text-sm">
@@ -106,7 +164,7 @@ export default function Jobs({ stats, pending = [], failed = [] }) {
                                 </tr>
                             </thead>
                             <tbody>
-                                {failed.length === 0 ? (
+                                {failedRows.length === 0 ? (
                                     <tr>
                                         <td
                                             colSpan={4}
@@ -116,7 +174,7 @@ export default function Jobs({ stats, pending = [], failed = [] }) {
                                         </td>
                                     </tr>
                                 ) : (
-                                    failed.map((job) => (
+                                    failedRows.map((job) => (
                                         <tr key={job.id} className="border-t border-line/70 align-top">
                                             <td className="px-4 py-3 font-semibold text-ink">
                                                 {job.payload_summary}
@@ -145,6 +203,7 @@ export default function Jobs({ stats, pending = [], failed = [] }) {
                             </tbody>
                         </table>
                     </div>
+                    <PaginationBar links={failed?.links} />
                 </section>
             </div>
         </AuthenticatedLayout>
